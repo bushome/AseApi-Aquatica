@@ -15,7 +15,7 @@ Older (pre-Aquatica) server builds: the API looks up functions by name in the ru
 
 ### Install
 
-Releases unzip into `ShooterGame\Binaries\Win64`, like the upstream API zip: `version.dll` (with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Keep your own config files. `msdia140.dll` is not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or https://github.com/bushome/ASABinaries.
+Releases unzip into `ShooterGame\Binaries\Win64`, like the upstream API zip: `version.dll` (with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Keep your own config files. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or https://github.com/bushome/ASABinaries.
 
 ### Building
 

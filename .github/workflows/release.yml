@@ -1,0 +1,119 @@
+name: Release
+
+# Builds the ASE server API (version.dll) and the Permissions plugin from the
+# ASE-Plugins fork, and publishes a zip whose root is the server's Win64 folder
+# (the same layout as the upstream API zip, without msdia140.dll).
+# Push a tag named v<fork_build> (for example v3.56-bb.1) to publish;
+# "Run workflow" on the Actions tab builds the zip without publishing.
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PLUGINS_REPO: bushome/ASE-Plugins
+  PLUGINS_REF: release
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      # Layout: ARK-Server-API\ (this repo) and plugins\ side by side, so the plugin
+      # projects' ..\..\..\ARK-Server-API paths resolve the same way as on a dev machine.
+      - uses: actions/checkout@v6
+        with:
+          path: ARK-Server-API
+
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ env.PLUGINS_REPO }}
+          ref: ${{ env.PLUGINS_REF }}
+          path: plugins
+
+      - name: Read the fork build label
+        id: label
+        run: |
+          $m = Select-String -Path ARK-Server-API/version/Core/Private/Ark/ArkBaseApi.cpp -Pattern 'fork_build = "([^"]+)"'
+          if (-not $m) { throw "fork_build not found in ArkBaseApi.cpp" }
+          $label = $m.Matches[0].Groups[1].Value
+          "label=$label" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$label") {
+            throw "Tag $env:GITHUB_REF_NAME does not match fork_build $label (expected v$label)"
+          }
+
+      - name: vcpkg binary cache
+        uses: actions/cache@v5
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ hashFiles('ARK-Server-API/version/vcpkg.json', 'ARK-Server-API/version/vcpkg-configuration.json', 'ARK-Server-API/version/vcpkg_overlay_ports/**') }}
+          restore-keys: vcpkg-
+
+      - name: Prepare vcpkg
+        run: |
+          New-Item -ItemType Directory -Force vcpkg-cache | Out-Null
+          vcpkg integrate install
+
+      - uses: microsoft/setup-msbuild@v3
+
+      - name: Build the API
+        run: msbuild ARK-Server-API/version.sln /m /p:Configuration=Ark /p:Platform=x64
+
+      - name: Build Permissions
+        run: msbuild plugins/Permissions/Permissions.sln /m /p:Configuration=Ark /p:Platform=x64
+
+      - name: Package
+        id: package
+        run: |
+          $label = '${{ steps.label.outputs.label }}'
+          $root = "package"
+          $perm = "$root/ArkApi/Plugins/Permissions"
+          New-Item -ItemType Directory -Force $perm | Out-Null
+
+          Copy-Item ARK-Server-API/x64/Ark/version.dll, ARK-Server-API/x64/Ark/version.pdb $root
+          Copy-Item ARK-Server-API/config.json $root
+
+          Copy-Item plugins/Permissions/x64/Ark/Permissions.dll, plugins/Permissions/x64/Ark/Permissions.pdb $perm
+          Get-ChildItem plugins/Permissions/Configs -File | Copy-Item -Destination $perm
+
+          # msdia140.dll is not shipped: operators keep it current themselves (see the release notes).
+
+          $zip = "AseApi-$label.zip"
+          Compress-Archive -Path "$root/*" -DestinationPath $zip
+          Copy-Item ARK-Server-API/x64/Ark/ArkApi.lib ArkApi.lib
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+          Get-ChildItem -Recurse $root | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AseApi-${{ steps.label.outputs.label }}
+          path: |
+            ${{ steps.package.outputs.zip }}
+            ArkApi.lib
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: AseApi ${{ steps.label.outputs.label }}
+          body: |
+            Fork build of AseApi 3.56 for the current **Aquatica** build of the ARK: Survival Evolved dedicated server. See the [README](https://github.com/bushome/AseApi#about-this-fork) for what changed.
+
+            ### Install
+            1. Stop the server.
+            2. Unzip into `ShooterGame\Binaries\Win64` (the zip's root is that folder). Keep your own `config.json` and `ArkApi\Plugins\Permissions\config.json` if you have them.
+            3. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself. Take it from Visual Studio's DIA SDK (`DIA SDK\bin\amd64\msdia140.dll`) or https://github.com/bushome/ASABinaries.
+            4. Start the server. The API log shows `ARK: Server Api V3.56`, then a `Fork build` line naming this release.
+
+            `ArkApi.lib` is for plugin developers: the import library to link plugins against.
+          files: |
+            ${{ steps.package.outputs.zip }}
+            ArkApi.lib
