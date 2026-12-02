@@ -13,9 +13,15 @@ Older (pre-Aquatica) server builds: the API looks up functions by name in the ru
 - OpenSSL 4.1.0 (the 3.6 line went out of support on 1 Nov 2026), POCO 1.15.4 and Detours from vcpkg in manifest mode, as AsaApi does, instead of bundled prebuilt libraries.
 - nlohmann/json 3.12.0.
 
+### Outstanding: logging library update needs every plugin rebuilt
+
+The API bundles spdlog 0.16.2 and fmt 4.1.0 (both from 2017) in `Core/Public/Logger`. Neither this fork nor upstream can update them on their own: the API hands its spdlog log sinks to every plugin's logger (`GetLogSinks()`), so the spdlog version is part of the interface between the API and plugins. A plugin built against different spdlog headers than the API it runs on would break. Updating means a new API version and every plugin rebuilt against the new headers at the same time, including closed-source plugins whose authors would have to ship new builds.
+
+If you run servers or maintain plugins and have a view on whether and how such a coordinated rebuild could happen, open an issue on [ArkServerApi/AseApi](https://github.com/ArkServerApi/AseApi/issues) or raise it on the ArkServerApi Discord.
+
 ### Install
 
-Releases unzip into `ShooterGame\Binaries\Win64`, like the upstream API zip: `version.dll` (with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Keep your own config files. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or https://github.com/bushome/ASABinaries.
+Releases unzip into `ShooterGame\Binaries\Win64`, like the upstream API zip: `version.dll` (with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Keep your own config files. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or https://github.com/bushome/ASEBinaries.
 
 ### Building
 
