@@ -17,7 +17,7 @@ Older (pre-Aquatica) server builds: the API looks up functions by name in the ru
 
 The API bundles spdlog 0.16.2 and fmt 4.1.0 (both from 2017) in `Core/Public/Logger`. Neither this fork nor upstream can update them on their own: the API hands its spdlog log sinks to every plugin's logger (`GetLogSinks()`), so the spdlog version is part of the interface between the API and plugins. A plugin built against different spdlog headers than the API it runs on would break. Updating means a new API version and every plugin rebuilt against the new headers at the same time, including closed-source plugins whose authors would have to ship new builds.
 
-If you run servers or maintain plugins and have a view on whether and how such a coordinated rebuild could happen, open an issue on [ArkServerApi/AseApi](https://github.com/ArkServerApi/AseApi/issues) or raise it on the ArkServerApi Discord.
+Discussion, with measurements: [ArkServerApi/AseApi#7](https://github.com/ArkServerApi/AseApi/issues/7) (and [AsaApi#105](https://github.com/ArkServerApi/AsaApi/issues/105)). If you run servers or maintain plugins, comment there or raise it on the ArkServerApi Discord.
 
 ### Install
 
