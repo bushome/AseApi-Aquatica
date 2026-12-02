@@ -12,6 +12,7 @@ Older (pre-Aquatica) server builds: the API looks up functions by name in the ru
 - Header fixes on top of #5 from a check against the Aquatica server PDB.
 - OpenSSL 4.1.0 (the 3.6 line went out of support on 1 Nov 2026), POCO 1.15.4 and Detours from vcpkg in manifest mode, as AsaApi does, instead of bundled prebuilt libraries.
 - nlohmann/json 3.12.0.
+- Console log lines are written on a background thread instead of the thread that logs (offered upstream in [#8](https://github.com/ArkServerApi/AseApi/pull/8)). Measured per plugin log line: average 60-163 µs down to 9-25 µs (1.9-4.6 µs with `FlushLogsImmediately: false`). No plugin rebuild needed. `"AsyncConsoleLog": false` under `settings` restores the old behaviour.
 
 ### Outstanding: logging library update needs every plugin rebuilt
 
