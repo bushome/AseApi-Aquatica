@@ -20,6 +20,10 @@ The API bundles spdlog 0.16.2 and fmt 4.1.0 (both from 2017) in `Core/Public/Log
 
 Discussion, with measurements: [ArkServerApi/AseApi#7](https://github.com/ArkServerApi/AseApi/issues/7) (and [AsaApi#105](https://github.com/ArkServerApi/AsaApi/issues/105)). If you run servers or maintain plugins, comment there or raise it on the ArkServerApi Discord.
 
+### Testing
+
+How this fork is tested: the test procedure, the game and API builds, every plugin on the test and live servers with its version, the results for each change, and what is not covered. See [TESTING.md](TESTING.md).
+
 ### Install
 
 Releases unzip into `ShooterGame\Binaries\Win64`, like the upstream API zip: `version.dll` (with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Keep your own config files. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or https://github.com/bushome/ASEBinaries.
