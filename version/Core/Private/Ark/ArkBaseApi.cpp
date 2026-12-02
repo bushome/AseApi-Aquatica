@@ -19,7 +19,7 @@ namespace API
 {
 	constexpr float api_version = 3.56f;
 	// Fork release label. api_version stays at upstream's number so plugins' MinApiVersion checks keep their meaning.
-	constexpr const char* fork_build = "3.56-bb.1";
+	constexpr const char* fork_build = "3.56-bb.2";
 
 	ArkBaseApi::ArkBaseApi()
 		: commands_(std::make_unique<ArkApi::Commands>()),
