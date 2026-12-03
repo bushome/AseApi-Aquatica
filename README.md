@@ -14,6 +14,10 @@ Older (pre-Aquatica) server builds: the API looks up functions by name in the ru
 - nlohmann/json 3.12.0.
 - Console log lines are written on a background thread instead of the thread that logs (offered upstream in [#8](https://github.com/ArkServerApi/AseApi/pull/8)). Measured per plugin log line: average 60-163 µs down to 9-25 µs (1.9-4.6 µs with `FlushLogsImmediately: false`). No plugin rebuild needed. `"AsyncConsoleLog": false` under `settings` restores the old behaviour.
 
+### Crash diagnostics
+
+When the ASE server runs its native crash reporter, AseApi appends exception details, active plugin callbacks, and any registered plugin detours found on the exception stack to `ShooterGame/Binaries/Win64/logs/AseApiCrashContext.log`. Treat a matching callback or detour as a lead for investigation. Set `"CrashDiagnostics": false` under `settings` in `config.json` to disable the extra report.
+
 ### Outstanding: logging library update needs every plugin rebuilt
 
 The API bundles spdlog 0.16.2 and fmt 4.1.0 (both from 2017) in `Core/Public/Logger`. Neither this fork nor upstream can update them on their own: the API hands its spdlog log sinks to every plugin's logger (`GetLogSinks()`), so the spdlog version is part of the interface between the API and plugins. A plugin built against different spdlog headers than the API it runs on would break. Updating means a new API version and every plugin rebuilt against the new headers at the same time, including closed-source plugins whose authors would have to ship new builds.
@@ -22,7 +26,7 @@ Discussion, with measurements: [ArkServerApi/AseApi#7](https://github.com/ArkSer
 
 ### Testing
 
-How this fork is tested: the test procedure, the game and API builds, every plugin on the test and live servers with its version, the results for each change, and what is not covered. See [TESTING.md](TESTING.md).
+How this fork is tested: the test procedure, the game and API builds, every plugin on the test and live servers with its version, the results for each change, and what is not covered. See [TESTING.md](TESTING.md). The standalone crash diagnostics regression test runs from x64 Developer PowerShell with `./tests/Run-CrashDiagnostics.ps1`.
 
 ### Install
 

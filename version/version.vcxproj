@@ -22,6 +22,7 @@
     <ClInclude Include="Core\Private\Atlas\AtlasBaseApi.h" />
     <ClInclude Include="Core\Private\Atlas\HooksImpl.h" />
     <ClInclude Include="Core\Private\Commands.h" />
+    <ClInclude Include="Core\Private\CrashDiagnostics.h" />
     <ClInclude Include="Core\Private\Helpers.h" />
     <ClInclude Include="Core\Private\Hooks.h" />
     <ClInclude Include="Core\Private\IBaseApi.h" />
@@ -143,6 +144,7 @@
     <ClCompile Include="Core\Private\Atlas\HooksImpl.cpp" />
     <ClCompile Include="Core\Private\Base.cpp" />
     <ClCompile Include="Core\Private\Commands.cpp" />
+    <ClCompile Include="Core\Private\CrashDiagnostics.cpp" />
     <ClCompile Include="Core\Private\Helpers.cpp" />
     <ClCompile Include="Core\Private\Hooks.cpp" />
     <ClCompile Include="Core\Private\Logger.cpp" />

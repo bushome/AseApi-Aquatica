@@ -7,6 +7,7 @@
 
 #include <Logger/Logger.h>
 
+#include "../CrashDiagnostics.h"
 #include "../IBaseApi.h"
 #include "../Helpers.h"
 
@@ -82,6 +83,7 @@ namespace API
 
 			auto timer = std::make_unique<TimerFunc>(exec_time, callback, exec_once, execution_counter,
 			                                         execution_interval, id, owner);
+			timer->diagnostic_owner = CrashDiagnostics::OwnerName(owner);
 
 			// Update merges these, so a callback may add timers while the list is being walked
 			std::lock_guard<std::mutex> lock(mutex_);
@@ -110,6 +112,7 @@ namespace API
 				{
 					try
 					{
+						const CrashDiagnostics::Activity activity("async timer", state->owner, state->owner_name, {}, state->id);
 						state->callback();
 					}
 					catch (const std::exception& error)
@@ -322,6 +325,7 @@ namespace API
 		{
 			try
 			{
+				const CrashDiagnostics::Activity activity("timer", data->owner, data->diagnostic_owner, {}, data->id);
 				data->callback();
 			}
 			catch (const std::exception& error)

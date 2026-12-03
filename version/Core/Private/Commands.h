@@ -66,6 +66,11 @@ namespace ArkApi
 		 * \brief True while any command or callback is being dispatched
 		 */
 		bool IsDispatching() const;
+		void MarkGameThread() { game_thread_.store(GetCurrentThreadId()); }
+		std::unique_lock<std::recursive_mutex> TryLockDispatch()
+		{
+			return std::unique_lock<std::recursive_mutex>(dispatch_gate_, std::try_to_lock);
+		}
 
 	private:
 		template <typename T>
@@ -83,8 +88,10 @@ namespace ArkApi
 			std::function<T> callback;
 			HMODULE owner;
 			std::string owner_name;
+			std::string diagnostic_name;
 			std::atomic<bool> removed{false};
-			std::atomic<int> running{0};
+			std::mutex callback_mutex;
+			int running{0};
 		};
 
 		// copy on write, dispatch iterates a snapshot so callbacks may add or remove entries
@@ -118,9 +125,11 @@ namespace ArkApi
 				// release the callback now unless it is running
 				for (const auto& entry : removed)
 				{
-					if (entry->running == 0)
+					std::function<T> retired;
 					{
-						entry->callback = nullptr;
+						std::lock_guard<std::mutex> lock(entry->callback_mutex);
+						if (entry->running == 0)
+							retired.swap(entry->callback);
 					}
 				}
 
@@ -191,13 +200,14 @@ namespace ArkApi
 		class DispatchScope
 		{
 		public:
-			explicit DispatchScope(std::atomic<int>& depth) : depth_(depth) { ++depth_; }
+			DispatchScope(std::recursive_mutex& gate, std::atomic<int>& depth) : lock_(gate), depth_(depth) { ++depth_; }
 			~DispatchScope() { --depth_; }
 
 			DispatchScope(const DispatchScope&) = delete;
 			DispatchScope& operator=(const DispatchScope&) = delete;
 
 		private:
+			std::unique_lock<std::recursive_mutex> lock_;
 			std::atomic<int>& depth_;
 		};
 
@@ -209,6 +219,8 @@ namespace ArkApi
 		Registry<void()> on_timer_callbacks_;
 		Registry<bool(AShooterPlayerController*, FString*, EChatSendMode::Type, bool, bool)> on_chat_message_callbacks_;
 
+		std::atomic<DWORD> game_thread_{0};
+		std::recursive_mutex dispatch_gate_;
 		std::atomic<int> dispatch_depth_{0};
 
 		// purged at unload, their late Remove* calls (DllMain) must not hit other plugins

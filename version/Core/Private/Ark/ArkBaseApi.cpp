@@ -5,6 +5,7 @@
 #include <Tools.h>
 
 #include "API/UE/Math/ColorList.h"
+#include "../CrashDiagnostics.h"
 #include "../Helpers.h"
 #include "../Offsets.h"
 #include "../PDBReader/PDBReader.h"
@@ -59,6 +60,7 @@ namespace API
 
 		Offsets::Get().Init(std::move(offsets_dump), std::move(bitfields_dump));
 
+		CrashDiagnostics::Initialize();
 		ArkApi::InitHooks();
 
 		Log::GetLog()->info("API was successfully loaded");

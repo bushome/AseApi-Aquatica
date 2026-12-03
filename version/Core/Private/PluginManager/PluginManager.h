@@ -16,14 +16,15 @@ namespace API
 	struct Plugin
 	{
 		Plugin(HINSTANCE h_module, std::string name, std::string full_name,
-		       std::string description, float version, float min_api_version, std::vector<std::string> dependencies)
+		       std::string description, float version, float min_api_version, std::vector<std::string> dependencies, bool prevent_unloading)
 			: h_module(h_module),
 			  name(std::move(name)),
 			  full_name(std::move(full_name)),
 			  description(std::move(description)),
 			  version(version),
 			  min_api_version(min_api_version),
-			  dependencies(std::move(dependencies))
+			  dependencies(std::move(dependencies)),
+			  prevent_unloading(prevent_unloading)
 		{
 		}
 
@@ -34,6 +35,7 @@ namespace API
 		float version;
 		float min_api_version;
 		std::vector<std::string> dependencies;
+		bool prevent_unloading;
 	};
 
 	// implemented by Timer.cpp and Requests.cpp
@@ -106,6 +108,7 @@ namespace API
 			HMODULE module;
 			std::string name;
 			int attempts{0};
+			bool released{false};
 		};
 
 		struct PendingReload
@@ -130,7 +133,7 @@ namespace API
 		void DetectPluginChanges();
 
 		static void RemovePluginRegistrations(HMODULE module);
-		static bool TryFreeLibrary(const PendingFree& pending);
+		static bool TryFreeLibrary(PendingFree& pending);
 		bool IsPendingFree(const std::string& plugin_name) const;
 		void RunReload(const std::string& plugin_name);
 

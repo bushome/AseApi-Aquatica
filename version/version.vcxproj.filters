@@ -151,6 +151,9 @@
     <ClInclude Include="Core\Public\IHooks.h">
       <Filter>Core\Public</Filter>
     </ClInclude>
+    <ClInclude Include="Core\Private\CrashDiagnostics.h">
+      <Filter>Core\Private</Filter>
+    </ClInclude>
     <ClInclude Include="Core\Private\Hooks.h">
       <Filter>Core\Private</Filter>
     </ClInclude>
@@ -486,6 +489,9 @@
     </ClCompile>
     <ClCompile Include="Core\Private\Tools\Timer.cpp">
       <Filter>Core\Private\Tools</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\Private\CrashDiagnostics.cpp">
+      <Filter>Core\Private</Filter>
     </ClCompile>
     <ClCompile Include="Core\Private\Commands.cpp">
       <Filter>Core\Private</Filter>

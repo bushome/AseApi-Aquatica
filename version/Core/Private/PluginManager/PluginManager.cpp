@@ -9,6 +9,7 @@
 #include <Tools.h>
 
 #include "../Commands.h"
+#include "../CrashDiagnostics.h"
 #include "../Helpers.h"
 #include "../Hooks.h"
 #include "../IBaseApi.h"
@@ -276,9 +277,13 @@ namespace API
 		auto plugin = std::make_shared<Plugin>(nullptr, plugin_name, plugin_info["FullName"],
 		                                       plugin_info["Description"], plugin_info["Version"],
 		                                       plugin_info["MinApiVersion"],
-		                                       plugin_info["Dependencies"]);
+		                                       plugin_info["Dependencies"], plugin_info["PreventUnloading"]);
 
-		HINSTANCE h_module = LoadLibraryA(full_dll_path.c_str());
+		HINSTANCE h_module;
+		{
+			const CrashDiagnostics::Activity activity("DLL load", nullptr, plugin_name);
+			h_module = LoadLibraryA(full_dll_path.c_str());
+		}
 		if (h_module == nullptr)
 		{
 			throw std::runtime_error(
@@ -297,6 +302,7 @@ namespace API
 
 			try
 			{
+				const CrashDiagnostics::Activity activity("plugin init", h_module, plugin_name);
 				pfn_init();
 			}
 			catch (const std::exception& error)
@@ -310,11 +316,19 @@ namespace API
 
 			if (!init_error.empty())
 			{
-				// by default the dll stays loaded
+				// Track the image even when initialization fails, so a retry cannot initialize
+				// the same mapped DLL again and cleanup can use its pre-unload export.
+				loaded_plugins_.push_back(plugin);
 				if (GetSettingBool(ReadSettings(), "UnloadPluginOnInitFailure", false))
 				{
-					RemovePluginRegistrations(h_module);
-					pending_free_.push_back({h_module, plugin_name});
+					try
+					{
+						UnloadPlugin(plugin_name);
+					}
+					catch (const std::exception& error)
+					{
+						Log::GetLog()->warn("Failed to clean up {} after init failure: {}", plugin_name, error.what());
+					}
 				}
 
 				throw std::runtime_error("Plugin_Init of " + plugin_name + " failed - " + init_error);
@@ -333,13 +347,37 @@ namespace API
 		}
 
 		const std::shared_ptr<Plugin> plugin = *iter;
+		if (plugin->prevent_unloading)
+			throw std::runtime_error("Plugin " + plugin_name + " requires a server restart (PreventUnloading=true)");
+
+		auto& commands = dynamic_cast<ArkApi::Commands&>(*game_api->GetCommands());
+		auto dispatch_lock = commands.TryLockDispatch();
+		if (!dispatch_lock.owns_lock() || IsModuleOnStack(plugin->h_module))
+			throw std::runtime_error("Plugin " + plugin_name + " is still executing, try again");
 
 		for (const auto& other : loaded_plugins_)
 		{
 			if (std::find(other->dependencies.begin(), other->dependencies.end(), plugin_name) != other->dependencies.end())
 			{
-				Log::GetLog()->warn("Plugin {} depends on {}, which is being unloaded", other->name, plugin_name);
+				throw std::runtime_error("Plugin " + other->name + " depends on " + plugin_name);
 			}
+		}
+
+		if (HasModuleTimerThreads(plugin->h_module))
+		{
+			CancelModuleTimers(plugin->h_module);
+			if (HasModuleTimerThreads(plugin->h_module))
+				throw std::runtime_error("Plugin " + plugin_name + " has an asynchronous timer worker, try again");
+		}
+
+		// Prevent fresh engine-hook entries before inspecting stacks. Owned background workers
+		// without an engine frame are stopped by the plugin's cleanup export.
+		auto& hooks = dynamic_cast<Hooks&>(*game_api->GetHooks());
+		hooks.PauseModuleHooks(plugin->h_module);
+		if (HasForeignModuleFrames(plugin->h_module, true))
+		{
+			hooks.ResumeModuleHooks(plugin->h_module);
+			throw std::runtime_error("Plugin " + plugin_name + " has an active engine call, try again");
 		}
 
 		// Calls Plugin_Unload (if found) just before unloading DLL to let DLL gracefully clean up
@@ -352,6 +390,7 @@ namespace API
 
 			try
 			{
+				const CrashDiagnostics::Activity activity("plugin unload", plugin->h_module, plugin->name);
 				pfn_unload();
 			}
 			catch (const std::exception& error)
@@ -366,6 +405,8 @@ namespace API
 			// its cleanup did not finish, threads may still run in it, so it stays loaded
 			if (!unload_error.empty())
 			{
+				// A partial cleanup is unsafe to resume; leave the module mapped with its registrations purged.
+				RemovePluginRegistrations(plugin->h_module);
 				throw std::runtime_error("Failed to unload plugin - " + plugin_name + ": " + unload_error);
 			}
 		}
@@ -386,22 +427,32 @@ namespace API
 		CancelModuleRequests(module);
 	}
 
-	bool PluginManager::TryFreeLibrary(const PendingFree& pending)
+	bool PluginManager::TryFreeLibrary(PendingFree& pending)
 	{
-		if (IsModuleOnStack(pending.module) || HasModuleTimerThreads(pending.module))
-		{
+		auto& commands = dynamic_cast<ArkApi::Commands&>(*game_api->GetCommands());
+		auto dispatch_lock = commands.TryLockDispatch();
+		if (!dispatch_lock.owns_lock())
 			return false;
+
+		if (!pending.released)
+		{
+			if (IsModuleOnStack(pending.module) || HasModuleTimerThreads(pending.module)
+				|| HasForeignModuleFrames(pending.module, false))
+				return false;
+
+			const CrashDiagnostics::Activity activity("DLL unload", pending.module, pending.name);
+			if (FreeLibrary(pending.module) == 0)
+			{
+				Log::GetLog()->error("Failed to unload plugin - {}\nError code: {}", pending.name, GetLastError());
+				return false;
+			}
+			pending.released = true;
 		}
 
-		if (FreeLibrary(pending.module) == 0)
-		{
-			Log::GetLog()->error("Failed to unload plugin - {}\nError code: {}", pending.name, GetLastError());
-		}
-		else if (GetModuleFromAddress(pending.module) == pending.module)
-		{
-			Log::GetLog()->warn("Plugin {} is still loaded, another module holds a reference to it", pending.name);
-		}
+		if (GetModuleFromAddress(pending.module) == pending.module)
+			return false; // an external reference still owns this image; never release it twice
 
+		dynamic_cast<Hooks&>(*game_api->GetHooks()).ResumeModuleHooks(pending.module);
 		return true;
 	}
 
@@ -582,6 +633,7 @@ namespace API
 		read("Version", 1.00f, is_number);
 		read("MinApiVersion", .0f, is_number);
 		read("Dependencies", std::vector<std::string>{}, is_string_array);
+		read("PreventUnloading", false, [](const nlohmann::json& value) { return value.is_boolean(); });
 
 		return plugin_info_result;
 	}
@@ -656,6 +708,8 @@ namespace API
 
 		for (const auto& plugin : loaded_plugins_)
 		{
+			if (plugin->prevent_unloading)
+				continue;
 			const std::string& filename = plugin->name;
 			const std::string new_plugin_file_path = plugins_dir + "/" + filename + "/" + filename + ".dll.ArkApi";
 

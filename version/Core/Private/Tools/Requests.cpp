@@ -3,6 +3,7 @@
 
 #include <Requests.h>
 
+#include "../CrashDiagnostics.h"
 #include "../IBaseApi.h"
 #include "../Helpers.h"
 
@@ -68,6 +69,7 @@ namespace API
 		{
 			std::function<void(bool, std::string)> callback;
 			HMODULE owner;
+			std::string diagnostic_owner;
 		};
 
 		struct RequestData
@@ -265,9 +267,10 @@ namespace API
 	{
 		const HMODULE owner = GetModuleFromAddress(return_address);
 
+		auto diagnostic_owner = CrashDiagnostics::OwnerName(owner);
 		std::lock_guard<std::mutex> Guard(RequestMutex_);
 		const uint64_t id = next_id_++;
-		pending_.emplace(id, PendingRequest{callback, owner});
+		pending_.emplace(id, PendingRequest{callback, owner, std::move(diagnostic_owner)});
 
 		return id;
 	}
@@ -729,6 +732,7 @@ namespace API
 
 			try
 			{
+				const CrashDiagnostics::Activity activity("HTTP callback", pending.owner, pending.diagnostic_owner, {}, request.id);
 				pending.callback(request.success, std::move(request.result));
 			}
 			catch (const std::exception& error)

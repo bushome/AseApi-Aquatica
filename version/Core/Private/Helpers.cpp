@@ -4,6 +4,9 @@
 #include <cctype>
 #include <fstream>
 #include <locale>
+#include <cstdint>
+#include <memory>
+#include <TlHelp32.h>
 
 #include <Logger/Logger.h>
 #include <Tools.h>
@@ -255,4 +258,105 @@ namespace API
 			skip += captured;
 		}
 	}
+
+	bool HasForeignModuleFrames(HMODULE module, bool only_engine_threads)
+	{
+		struct Image
+		{
+			std::uintptr_t start;
+			const IMAGE_NT_HEADERS* headers;
+
+			explicit Image(HMODULE handle) : start(reinterpret_cast<std::uintptr_t>(handle)),
+				headers(reinterpret_cast<const IMAGE_NT_HEADERS*>(start +
+					reinterpret_cast<const IMAGE_DOS_HEADER*>(start)->e_lfanew))
+			{
+			}
+
+			bool ContainsCode(std::uintptr_t address) const
+			{
+				if (address < start || address - start >= headers->OptionalHeader.SizeOfImage)
+					return false;
+				const auto* sections = IMAGE_FIRST_SECTION(headers);
+				for (WORD i = 0; i < headers->FileHeader.NumberOfSections; ++i)
+				{
+					const auto& section = sections[i];
+					if ((section.Characteristics & IMAGE_SCN_MEM_EXECUTE) && address - start >= section.VirtualAddress
+						&& address - start - section.VirtualAddress < section.Misc.VirtualSize)
+						return true;
+				}
+				return false;
+			}
+		};
+
+		const Image plugin(module);
+		const Image game(GetModuleHandleW(nullptr));
+
+		const HANDLE raw_snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+		if (raw_snapshot == INVALID_HANDLE_VALUE)
+			return true;
+		using Handle = std::unique_ptr<void, decltype(&CloseHandle)>;
+		const Handle snapshot(raw_snapshot, CloseHandle);
+		THREADENTRY32 item{ sizeof(item) };
+		if (!Thread32First(snapshot.get(), &item))
+			return true;
+
+		do
+		{
+			if (item.th32OwnerProcessID != GetCurrentProcessId() || item.th32ThreadID == GetCurrentThreadId())
+				continue;
+			const Handle thread(OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | SYNCHRONIZE,
+			                               FALSE, item.th32ThreadID), CloseHandle);
+			if (!thread)
+			{
+				if (GetLastError() == ERROR_INVALID_PARAMETER)
+					continue;
+				return true;
+			}
+			if (SuspendThread(thread.get()) == DWORD(-1))
+			{
+				if (WaitForSingleObject(thread.get(), 0) == WAIT_OBJECT_0)
+					continue;
+				return true;
+			}
+			struct Resume
+			{
+				HANDLE thread;
+				~Resume() { ResumeThread(thread); }
+			} resume{thread.get()};
+
+			// Conservatively inspect a suspended thread's live stack for executable addresses.
+			// This can postpone an unload on a stale pointer and does not depend on unwind metadata.
+			CONTEXT context{};
+			context.ContextFlags = CONTEXT_CONTROL;
+			if (!GetThreadContext(thread.get(), &context))
+				return true;
+			bool saw_plugin = plugin.ContainsCode(context.Rip);
+			bool saw_engine = !only_engine_threads || game.ContainsCode(context.Rip);
+			auto address = static_cast<std::uintptr_t>(context.Rsp);
+			MEMORY_BASIC_INFORMATION stack{};
+			if (!VirtualQuery(reinterpret_cast<const void*>(address), &stack, sizeof(stack)))
+				return true;
+
+			const auto end = reinterpret_cast<std::uintptr_t>(stack.BaseAddress) + stack.RegionSize;
+			while (address < end && !(saw_plugin && saw_engine))
+			{
+				std::uintptr_t words[256];
+				const SIZE_T bytes = (std::min)(end - address, sizeof(words));
+				if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address), words, bytes, nullptr))
+					return true;
+				for (SIZE_T i = 0; i < bytes / sizeof(words[0]); ++i)
+				{
+					saw_plugin = saw_plugin || plugin.ContainsCode(words[i]);
+					saw_engine = saw_engine || game.ContainsCode(words[i]);
+				}
+				address += bytes;
+			}
+			if (saw_plugin && saw_engine)
+				return true;
+		}
+		while (Thread32Next(snapshot.get(), &item));
+
+		return GetLastError() != ERROR_NO_MORE_FILES;
+	}
+
 } // namespace API

@@ -56,6 +56,8 @@ namespace AtlasApi
 
 	void Hook_UEngine_Init(DWORD64 _this, DWORD64 InEngineLoop)
 	{
+		static_cast<API::Hooks&>(*API::game_api->GetHooks()).FinishBootstrap();
+		static_cast<ArkApi::Commands&>(*API::game_api->GetCommands()).MarkGameThread();
 		UEngine_Init_original(_this, InEngineLoop);
 
 		Log::GetLog()->info("UGameEngine::Init was called");

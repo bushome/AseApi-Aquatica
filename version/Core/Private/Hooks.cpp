@@ -1,10 +1,13 @@
 #include "Hooks.h"
 
 #include <intrin.h>
+#include <TlHelp32.h>
+
 #include <string>
 
 #include <Logger/Logger.h>
 
+#include "CrashDiagnostics.h"
 #include "Offsets.h"
 #include "IBaseApi.h"
 #include "Helpers.h"
@@ -71,7 +74,8 @@ namespace API
 		for (const auto& hook : target.hooks)
 		{
 			SetThunkDestination(hook->thunk, next);
-			next = hook->detour;
+			if (!paused_modules_.contains(hook->owner))
+				next = hook->detour;
 		}
 
 		SetThunkDestination(target.entry, next);
@@ -86,6 +90,43 @@ namespace API
 			return false;
 		}
 
+		// Open the handles before suspending any thread. The current thread is excluded
+		// because Detours already runs the transaction on it.
+		using ThreadHandle = std::unique_ptr<void, decltype(&CloseHandle)>;
+		std::vector<ThreadHandle> threads;
+		// Core hooks are installed at process startup before the engine can call them.
+		// Later registrations have no such guarantee.
+		if (!bootstrap_)
+		{
+			const HANDLE raw_snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+			if (raw_snapshot == INVALID_HANDLE_VALUE)
+				return false;
+			const ThreadHandle snapshot(raw_snapshot, CloseHandle);
+			THREADENTRY32 item{ sizeof(item) };
+			if (!Thread32First(snapshot.get(), &item))
+				return false;
+			do
+			{
+				if (item.th32OwnerProcessID != GetCurrentProcessId() || item.th32ThreadID == GetCurrentThreadId())
+					continue;
+
+				const HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT
+				                                | SYNCHRONIZE, FALSE, item.th32ThreadID);
+				if (!thread)
+				{
+					if (GetLastError() == ERROR_INVALID_PARAMETER)
+						continue; // the thread exited since the snapshot
+					Log::GetLog()->error("Could not open a server thread while installing {}", hook->name);
+					return false;
+				}
+				ThreadHandle handle(thread, CloseHandle);
+				threads.push_back(std::move(handle));
+			}
+			while (Thread32Next(snapshot.get(), &item));
+			if (GetLastError() != ERROR_NO_MORE_FILES)
+				return false;
+		}
+
 		LPVOID pointer = target.address;
 		PDETOUR_TRAMPOLINE trampoline = nullptr;
 
@@ -96,20 +137,25 @@ namespace API
 			return false;
 		}
 
-		error = DetourUpdateThread(GetCurrentThread());
-		if (error != NO_ERROR)
-		{
-			Log::GetLog()->error("Failed to update thread for {} ({})", hook->name, error);
-			DetourTransactionAbort();
-			return false;
-		}
-
 		error = DetourAttachEx(&pointer, target.entry, &trampoline, nullptr, nullptr);
 		if (error != NO_ERROR || trampoline == nullptr)
 		{
 			Log::GetLog()->error("Failed to attach hook for {} ({})", hook->name, error);
 			DetourTransactionAbort();
 			return false;
+		}
+
+		for (const auto& thread : threads)
+		{
+			if (WaitForSingleObject(thread.get(), 0) == WAIT_OBJECT_0)
+				continue;
+			error = DetourUpdateThread(thread.get());
+			if (error != NO_ERROR)
+			{
+				DetourTransactionAbort(); // resume enlisted threads before logging
+				Log::GetLog()->error("Failed to update a server thread for {} ({})", hook->name, error);
+				return false;
+			}
 		}
 
 		// the trampoline code is at the start of the detours trampoline and is ready before commit
@@ -149,8 +195,28 @@ namespace API
 
 		std::lock_guard<std::mutex> lock(mutex_);
 
-		auto hook = std::make_shared<Hook>(Hook{func_name, detour, original, GetModuleFromAddress(detour), nullptr});
+		const HMODULE owner = GetModuleFromAddress(detour);
+		if (paused_modules_.contains(owner))
+			return false;
 
+		// An original slot belongs to one registration, including aliases of the same target.
+		for (const auto& [registered_address, registered_target] : targets_)
+		{
+			for (const auto& existing : registered_target.hooks)
+			{
+				if (registered_address == address && existing->detour == detour && existing->original == original)
+					return true;
+
+				if (existing->original == original || (registered_address == address && existing->detour == detour))
+				{
+					Log::GetLog()->error("Conflicting hook registration for {} (already registered for {})",
+					                    func_name, existing->name);
+					return false;
+				}
+			}
+		}
+
+		auto hook = std::make_shared<Hook>(Hook{func_name, detour, original, owner, nullptr});
 		auto& target = targets_[address];
 
 		for (const auto& existing : target.hooks)
@@ -163,6 +229,7 @@ namespace API
 			}
 		}
 
+		target.hooks.reserve(target.hooks.size() + 1);
 		hook->thunk = AllocateThunk(target.hooks.empty() ? target.trampoline : target.hooks.back()->detour);
 		if (hook->thunk == nullptr)
 		{
@@ -180,13 +247,15 @@ namespace API
 			}
 
 			target.hooks.push_back(hook);
+			hook->diagnostic_slot = CrashDiagnostics::TrackDetour(detour, owner, func_name);
 			return true;
 		}
 
 		// the new hook runs first; publish it only once its original is set
 		*original = hook->thunk;
 		target.hooks.push_back(hook);
-		SetThunkDestination(target.entry, detour);
+		hook->diagnostic_slot = CrashDiagnostics::TrackDetour(detour, owner, func_name);
+		Relink(target);
 
 		return true;
 	}
@@ -242,10 +311,33 @@ namespace API
 		}
 
 		// nothing is detached, so no trampoline that a running call may still use is freed
+		CrashDiagnostics::UntrackDetour((*iter)->diagnostic_slot);
 		target->hooks.erase(iter);
 		Relink(*target);
 
 		return true;
+	}
+
+	void Hooks::FinishBootstrap()
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		bootstrap_ = false;
+	}
+
+	void Hooks::PauseModuleHooks(HMODULE module)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		paused_modules_.insert(module);
+		for (auto& [address, target] : targets_)
+			Relink(target);
+	}
+
+	void Hooks::ResumeModuleHooks(HMODULE module)
+	{
+		std::lock_guard<std::mutex> lock(mutex_);
+		paused_modules_.erase(module);
+		for (auto& [address, target] : targets_)
+			Relink(target);
 	}
 
 	void Hooks::RemoveModuleHooks(HMODULE module)
@@ -268,6 +360,7 @@ namespace API
 					Log::GetLog()->warn("Plugin {} did not remove its hook on {}, removing it", GetModuleName(module),
 					                    (*iter)->name);
 
+					CrashDiagnostics::UntrackDetour((*iter)->diagnostic_slot);
 					iter = target.hooks.erase(iter);
 					changed = true;
 				}

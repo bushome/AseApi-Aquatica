@@ -6,6 +6,7 @@
 
 #include <Tools.h>
 
+#include "CrashDiagnostics.h"
 #include "IBaseApi.h"
 #include "Helpers.h"
 #include "PluginManager/PluginManager.h"
@@ -53,7 +54,16 @@ namespace ArkApi
 			}
 		}
 
-		registry.Add(std::make_shared<Command<T>>(command, callback, owner, std::move(owner_name)));
+		auto entry = std::make_shared<Command<T>>(command, callback, owner, std::move(owner_name));
+		try
+		{
+			entry->diagnostic_name = ToString(entry->command);
+		}
+		catch (...)
+		{
+			// Diagnostic labels are optional; register the callback even if conversion fails.
+		}
+		registry.Add(std::move(entry));
 	}
 
 	template <typename T>
@@ -122,16 +132,16 @@ namespace ArkApi
 	template <typename T, typename Fn>
 	bool Commands::Invoke(Command<T>& entry, const char* kind, Fn&& call)
 	{
-		++entry.running;
-
-		if (entry.removed)
 		{
-			--entry.running;
-			return false;
+			std::lock_guard<std::mutex> lock(entry.callback_mutex);
+			if (entry.removed)
+				return false;
+			++entry.running;
 		}
 
 		try
 		{
+			const API::CrashDiagnostics::Activity activity(kind, entry.owner, entry.owner_name, entry.diagnostic_name);
 			call(entry.callback);
 		}
 		catch (const std::exception& error)
@@ -144,14 +154,19 @@ namespace ArkApi
 			Log::GetLog()->error("Plugin {} threw in {} {}", entry.owner_name, kind, ToString(entry.command));
 		}
 
-		--entry.running;
+		std::function<T> retired;
+		{
+			std::lock_guard<std::mutex> lock(entry.callback_mutex);
+			if (--entry.running == 0 && entry.removed)
+				retired.swap(entry.callback);
+		}
 		return true;
 	}
 
 	template <typename T, typename... Args>
 	bool Commands::CheckCommands(const FString& message, const Registry<T>& registry, const char* kind, Args&&... args)
 	{
-		DispatchScope scope(dispatch_depth_);
+		DispatchScope scope(dispatch_gate_, dispatch_depth_);
 
 		// first space separated word, compared without splitting the whole message
 		const TCHAR* start = *message;
@@ -296,6 +311,11 @@ namespace ArkApi
 	bool Commands::CheckRconCommands(RCONClientConnection* rcon_client_connection, RCONPacket* rcon_packet,
 		UWorld* u_world)
 	{
+		// The dedicated server calls this from its game-mode tick. Leave unexpected
+		// off-thread packets to the engine instead of invoking plugins with borrowed objects.
+		if (game_thread_.load() != GetCurrentThreadId())
+			return false;
+
 		return CheckCommands(rcon_packet->Body, rcon_commands_, "rcon command", rcon_client_connection, rcon_packet,
 			u_world);
 	}
@@ -308,7 +328,7 @@ namespace ArkApi
 			API::PluginManager::Get().ProcessPendingPlugins();
 		}
 
-		DispatchScope scope(dispatch_depth_);
+		DispatchScope scope(dispatch_gate_, dispatch_depth_);
 
 		const auto list = on_tick_callbacks_.Snapshot();
 		for (const auto& data : *list)
@@ -322,7 +342,7 @@ namespace ArkApi
 
 	void Commands::CheckOnTimerCallbacks()
 	{
-		DispatchScope scope(dispatch_depth_);
+		DispatchScope scope(dispatch_gate_, dispatch_depth_);
 
 		const auto list = on_timer_callbacks_.Snapshot();
 		for (const auto& data : *list)
@@ -338,7 +358,7 @@ namespace ArkApi
 		bool spam_check,
 		bool command_executed)
 	{
-		DispatchScope scope(dispatch_depth_);
+		DispatchScope scope(dispatch_gate_, dispatch_depth_);
 
 		const auto list = on_chat_message_callbacks_.Snapshot();
 

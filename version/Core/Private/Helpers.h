@@ -26,4 +26,5 @@ namespace API
 	HMODULE GetModuleFromAddress(const void* address);
 	std::string GetModuleName(HMODULE module);
 	bool IsModuleOnStack(HMODULE module);
+	bool HasForeignModuleFrames(HMODULE module, bool only_engine_threads);
 } // namespace API

@@ -6,6 +6,7 @@
     "VerifyHttpsCertificates":false,
     "MaxRequestThreads":0,
     "FlushLogsImmediately":true,
+    "CrashDiagnostics":true,
     "LegacyHttpStatusResult":true,
     "UnloadPluginOnInitFailure":false,
     "UsePdbCache":false,

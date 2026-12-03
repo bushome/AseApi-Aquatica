@@ -5,6 +5,7 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace API
@@ -29,6 +30,9 @@ namespace API
 		 * \brief Removes every hook whose detour lives in the given module
 		 */
 		void RemoveModuleHooks(HMODULE module);
+		void PauseModuleHooks(HMODULE module);
+		void ResumeModuleHooks(HMODULE module);
+		void FinishBootstrap();
 
 	private:
 		// jmp qword ptr [rip+2]; int3; int3; dq destination
@@ -45,6 +49,7 @@ namespace API
 			LPVOID* original;
 			HMODULE owner;
 			Thunk* thunk;
+			int diagnostic_slot{-1};
 		};
 
 		// hooks run from back to front, the front one calls the engine trampoline
@@ -58,15 +63,17 @@ namespace API
 
 		Thunk* AllocateThunk(LPVOID destination);
 		static void SetThunkDestination(Thunk* thunk, LPVOID destination);
-		static void Relink(Target& target);
+		void Relink(Target& target);
 		bool AttachTarget(Target& target, const std::shared_ptr<Hook>& hook);
 		static bool IsMissingSymbol(LPVOID address);
 
 		std::unordered_map<LPVOID, Target> targets_;
+		std::unordered_set<HMODULE> paused_modules_;
 
 		BYTE* thunk_page_{nullptr};
 		size_t thunk_page_used_{0};
 
 		std::mutex mutex_;
+		bool bootstrap_{true};
 	};
 } // namespace API

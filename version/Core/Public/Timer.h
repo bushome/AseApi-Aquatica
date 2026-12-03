@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include "API/Base.h"
@@ -106,6 +107,7 @@ namespace API
 			int execution_interval;
 			uint64_t id;
 			HMODULE owner;
+			std::string diagnostic_owner;
 			bool cancelled{false};
 			bool running{false};
 		};
