@@ -39,7 +39,7 @@ private:
 	// kept out of line so every call site only carries the cached path
 	__declspec(noinline) LPVOID Resolve()
 	{
-		LPVOID address = GetAddress(name_);
+		LPVOID address = API::Compat::Address(name_);
 		if (address != nullptr)
 			address_.store(address, std::memory_order_relaxed);
 
@@ -67,7 +67,7 @@ public:
 private:
 	__declspec(noinline) LPVOID Resolve()
 	{
-		LPVOID address = GetDataAddress(name_);
+		LPVOID address = API::Compat::DataAddress(name_);
 		if (address != nullptr)
 		{
 			address_.store(address, std::memory_order_relaxed);
@@ -75,7 +75,7 @@ private:
 		}
 
 		// Keep the legacy missing-symbol storage without treating it as a resolved global.
-		return reinterpret_cast<LPVOID>(GetAddress(static_cast<const void*>(nullptr), name_));
+		return reinterpret_cast<LPVOID>(API::Compat::Address(static_cast<const void*>(nullptr), name_));
 	}
 
 	const char* name_;
@@ -94,7 +94,7 @@ public:
 	{
 		intptr_t offset;
 		if (!TryGet(offset))
-			return GetAddress(base, name_);
+			return API::Compat::Address(base, name_);
 
 		return reinterpret_cast<DWORD64>(base) + static_cast<DWORD64>(offset);
 	}
@@ -113,7 +113,7 @@ public:
 private:
 	__declspec(noinline) bool Resolve(intptr_t& offset)
 	{
-		if (!FindNativeOffset(name_, &offset))
+		if (!API::Compat::FindOffset(name_, &offset))
 			return false;
 
 		offset_.store(offset, std::memory_order_relaxed);
@@ -162,8 +162,8 @@ private:
 	__declspec(noinline) BitField Resolve(const void* base)
 	{
 		BitField bf{};
-		if (!FindNativeBitField(name_, &bf))
-			return GetBitField(base, name_);
+		if (!API::Compat::FindBitField(name_, &bf))
+			return API::Compat::BitFieldOf(base, name_);
 
 		bits_.store((static_cast<unsigned long long>(bf.bit_position) << 32) | ((bf.num_bits & 0xFF) << 8) |
 		            (bf.length & 0xFF), std::memory_order_relaxed);
@@ -242,13 +242,13 @@ RT NativeStaticClass::Get(Args&&... args)
 template <typename RT, typename... ArgsTypes, typename... Args>
 RT NativeCall(void* _this, const char* func_name, Args&&... args)
 {
-	return CallNativeAddress<RT, ArgsTypes...>(GetAddress(func_name), _this, std::forward<Args>(args)...);
+	return CallNativeAddress<RT, ArgsTypes...>(API::Compat::Address(func_name), _this, std::forward<Args>(args)...);
 }
 
 template <typename RT, typename... ArgsTypes, typename... Args>
 RT NativeCall(nullptr_t, const char* func_name, Args&&... args)
 {
-	return CallNativeAddress<RT, ArgsTypes...>(GetAddress(func_name), nullptr, std::forward<Args>(args)...);
+	return CallNativeAddress<RT, ArgsTypes...>(API::Compat::Address(func_name), nullptr, std::forward<Args>(args)...);
 }
 
 template <typename RT, typename... ArgsTypes, typename... Args>
@@ -284,7 +284,7 @@ RT NativeCall(nullptr_t, const std::string& funcName, Args&&... args)
 template <typename RT>
 RT GetNativeField(const void* _this, const char* field_name)
 {
-	return *reinterpret_cast<RT*>(GetAddress(_this, field_name));
+	return *reinterpret_cast<RT*>(API::Compat::Address(_this, field_name));
 }
 
 template <typename RT>
@@ -302,7 +302,7 @@ RT GetNativeField(const void* _this, NativeFieldOffset& field)
 template <typename RT>
 RT GetNativePointerField(const void* _this, const char* field_name)
 {
-	return reinterpret_cast<RT>(GetAddress(_this, field_name));
+	return reinterpret_cast<RT>(API::Compat::Address(_this, field_name));
 }
 
 template <typename RT>
@@ -320,11 +320,11 @@ RT GetNativePointerField(const void* _this, NativeFieldOffset& field)
 template <typename RT>
 RT GetNativeDataPointerField(const char* field_name)
 {
-	LPVOID address = GetDataAddress(field_name);
+	LPVOID address = API::Compat::DataAddress(field_name);
 
 	// unknown global: zeroed storage instead of a null reference
 	if (address == nullptr)
-		address = reinterpret_cast<LPVOID>(GetAddress(static_cast<const void*>(nullptr), field_name));
+		address = reinterpret_cast<LPVOID>(API::Compat::Address(static_cast<const void*>(nullptr), field_name));
 
 	return reinterpret_cast<RT>(address);
 }
@@ -368,7 +368,7 @@ void WriteNativeBitField(const BitField& bf, RT new_value)
 template <typename RT, typename T>
 RT GetNativeBitField(const LPVOID _this, const char* field_name)
 {
-	return ReadNativeBitField<RT, T>(GetBitField(_this, field_name));
+	return ReadNativeBitField<RT, T>(API::Compat::BitFieldOf(_this, field_name));
 }
 
 template <typename RT, typename T>
@@ -380,7 +380,7 @@ RT GetNativeBitField(const LPVOID _this, const std::string& field_name)
 template <typename RT, typename T>
 void SetNativeBitField(LPVOID _this, const char* field_name, RT new_value)
 {
-	WriteNativeBitField<RT, T>(GetBitField(_this, field_name), new_value);
+	WriteNativeBitField<RT, T>(API::Compat::BitFieldOf(_this, field_name), new_value);
 }
 
 template <typename RT, typename T>
@@ -473,12 +473,12 @@ class BitFieldValue
 {
 public:
 	BitFieldValue(void* parent, const char* field_name)
-		: bit_field_(GetBitField(parent, field_name))
+		: bit_field_(API::Compat::BitFieldOf(parent, field_name))
 	{
 	}
 
 	BitFieldValue(void* parent, const std::string& field_name)
-		: bit_field_(GetBitField(parent, field_name.c_str()))
+		: bit_field_(API::Compat::BitFieldOf(parent, field_name.c_str()))
 	{
 	}
 

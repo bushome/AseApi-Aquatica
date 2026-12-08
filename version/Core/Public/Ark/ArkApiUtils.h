@@ -962,9 +962,17 @@ namespace ArkApi
 
 		void RunHiddenCommand(AShooterPlayerController* _this, FString* Command)
 		{
-			if (_this != nullptr && Command != nullptr)
-			{
+			if (_this == nullptr || Command == nullptr)
+				return;
+
+			// RunHiddenCommand_Internal is a virtual only this API build's IApiUtils has; on the official AseApi the
+			// slot doesn't exist, so the command runs directly there (it then shows in the server log).
+			if (API::Compat::HasHiddenCommand())
 				RunHiddenCommand_Internal(_this, Command);
+			else
+			{
+				FString result;
+				_this->ConsoleCommand(&result, Command, false);
 			}
 		}
 	private:

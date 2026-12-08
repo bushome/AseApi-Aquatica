@@ -704,9 +704,116 @@ ARK_API BitField GetBitField(LPVOID base, const char* name);
 ARK_API bool FindNativeOffset(const char* name, intptr_t* offset);
 ARK_API bool FindNativeBitField(const char* name, BitField* bit_field);
 
+// Compatibility with the official AseApi. The functions this API build adds (the const char* lookups,
+// FindNativeOffset, FindNativeBitField, LogDeprecatedUse, GetLogFlushLevel) are found at run time by header code
+// instead of being imported, so a plugin built against these headers also loads on the official AseApi. There
+// the std::string functions that API already exports are used instead.
+namespace API::Compat
+{
+	inline HMODULE ApiModule()
+	{
+		static const HMODULE module = []() -> HMODULE
+		{
+			HMODULE api = nullptr;
+			const auto anchor = static_cast<LPVOID (*)(const std::string&)>(&::GetAddress);
+			if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+				reinterpret_cast<LPCWSTR>(anchor), &api))
+				return nullptr;
+			return api;
+		}();
+		return module;
+	}
+
+	template <typename Fn>
+	Fn Find(const char* decorated_name)
+	{
+		const HMODULE api = ApiModule();
+		return api != nullptr ? reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(api, decorated_name))) : nullptr;
+	}
+
+	inline LPVOID Address(const std::string& name) { return ::GetAddress(name); }
+	inline DWORD64 Address(const void* base, const std::string& name) { return ::GetAddress(base, name); }
+	inline LPVOID DataAddress(const std::string& name) { return ::GetDataAddress(name); }
+	inline BitField BitFieldOf(const void* base, const std::string& name) { return ::GetBitField(base, name); }
+	inline BitField BitFieldOf(LPVOID base, const std::string& name) { return ::GetBitField(base, name); }
+
+	inline LPVOID Address(const char* name)
+	{
+		using Fn = LPVOID (*)(const char*);
+		static const Fn fn = Find<Fn>("?GetAddress@@YAPEAXPEBD@Z");
+		return fn != nullptr ? fn(name) : ::GetAddress(std::string(name));
+	}
+
+	inline DWORD64 Address(const void* base, const char* name)
+	{
+		using Fn = DWORD64 (*)(const void*, const char*);
+		static const Fn fn = Find<Fn>("?GetAddress@@YA_KPEBXPEBD@Z");
+		return fn != nullptr ? fn(base, name) : ::GetAddress(base, std::string(name));
+	}
+
+	inline LPVOID DataAddress(const char* name)
+	{
+		using Fn = LPVOID (*)(const char*);
+		static const Fn fn = Find<Fn>("?GetDataAddress@@YAPEAXPEBD@Z");
+		return fn != nullptr ? fn(name) : ::GetDataAddress(std::string(name));
+	}
+
+	inline BitField BitFieldOf(const void* base, const char* name)
+	{
+		using Fn = BitField (*)(const void*, const char*);
+		static const Fn fn = Find<Fn>("?GetBitField@@YA?AUBitField@@PEBXPEBD@Z");
+		return fn != nullptr ? fn(base, name) : ::GetBitField(base, std::string(name));
+	}
+
+	inline BitField BitFieldOf(LPVOID base, const char* name)
+	{
+		using Fn = BitField (*)(LPVOID, const char*);
+		static const Fn fn = Find<Fn>("?GetBitField@@YA?AUBitField@@PEAXPEBD@Z");
+		return fn != nullptr ? fn(base, name) : ::GetBitField(base, std::string(name));
+	}
+
+	// The official API has no silent probe: its offsets table returns 0 for an unknown name (functions are stored
+	// as nonzero RVAs). A field whose real offset is 0 is reported as not found there, and callers then fall back
+	// to the uncached lookup, which still gives the right address.
+	inline bool FindOffset(const char* name, intptr_t* offset)
+	{
+		using Fn = bool (*)(const char*, intptr_t*);
+		static const Fn fn = Find<Fn>("?FindNativeOffset@@YA_NPEBDPEA_J@Z");
+		if (fn != nullptr)
+			return fn(name, offset);
+		const auto value = static_cast<intptr_t>(::GetAddress(static_cast<const void*>(nullptr), std::string(name)));
+		if (offset != nullptr)
+			*offset = value;
+		return value != 0;
+	}
+
+	inline bool FindBitField(const char* name, BitField* bit_field)
+	{
+		using Fn = bool (*)(const char*, BitField*);
+		static const Fn fn = Find<Fn>("?FindNativeBitField@@YA_NPEBDPEAUBitField@@@Z");
+		return fn != nullptr && fn(name, bit_field);
+	}
+
+	// Kept out of IApiUtils: a static inside a member of an exported class would itself be exported and imported.
+	inline bool HasHiddenCommand()
+	{
+		static const bool supported = Find<void*>(
+			"?RunHiddenCommand_Internal@IApiUtils@ArkApi@@EEAAXPEAUAShooterPlayerController@@PEAVFString@@@Z") != nullptr;
+		return supported;
+	}
+
+	inline void LogDeprecated(const char* api_name, HMODULE caller)
+	{
+		using Fn = void (*)(const char*, HMODULE);
+		static const Fn fn = Find<Fn>("?LogDeprecatedUse@API@@YAXPEBDPEAUHINSTANCE__@@@Z");
+		if (fn != nullptr)
+			fn(api_name, caller);
+	}
+}
+
 inline bool HasNativeSymbol(const char* name)
 {
-	return FindNativeOffset(name, nullptr) || FindNativeBitField(name, nullptr);
+	return API::Compat::FindOffset(name, nullptr) || API::Compat::FindBitField(name, nullptr);
 }
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
@@ -719,7 +826,7 @@ namespace API
 // logs the plugin using a deprecated declaration
 inline void ReportDeprecatedApiUse(const char* api_name)
 {
-	API::LogDeprecatedUse(api_name, reinterpret_cast<HMODULE>(&__ImageBase));
+	API::Compat::LogDeprecated(api_name, reinterpret_cast<HMODULE>(&__ImageBase));
 }
 
 // & gives the slot address

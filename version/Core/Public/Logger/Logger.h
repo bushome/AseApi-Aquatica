@@ -32,7 +32,10 @@ public:
 		logger_ = std::make_shared<spdlog::logger>(plugin_name, begin(sinks), end(sinks));
 
 		logger_->set_pattern("%D %R [%n][%l] %v");
-		logger_->flush_on(GetLogFlushLevel());
+		// GetLogFlushLevel is only exported by this API build: looked up at run time, info elsewhere
+		using FlushLevelFn = spdlog::level::level_enum (*)();
+		static const FlushLevelFn flush_level = API::Compat::Find<FlushLevelFn>("?GetLogFlushLevel@@YA?AW4level_enum@level@spdlog@@XZ");
+		logger_->flush_on(flush_level != nullptr ? flush_level() : spdlog::level::info);
 	}
 
 private:
