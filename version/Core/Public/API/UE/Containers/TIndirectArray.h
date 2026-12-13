@@ -342,7 +342,15 @@ private:
 	static T* CopyItem(const T& Item)
 	{
 		void* Memory = FMemory::Malloc(sizeof(T), alignof(T));
-		return new (Memory) T(Item);
+		try
+		{
+			return new (Memory) T(Item);
+		}
+		catch (...)
+		{
+			FMemory::Free(Memory);
+			throw;
+		}
 	}
 
 	/**
