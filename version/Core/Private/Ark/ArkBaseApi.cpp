@@ -33,7 +33,7 @@ namespace API
 	{
 		Log::GetLog()->info("-----------------------------------------------");
 		Log::GetLog()->info("ARK: Server Api V{:.2f}", GetVersion());
-		Log::GetLog()->info("Fork build {} (ARK: Survival Evolved, Aquatica build) - https://github.com/bushome/AseApi", fork_build);
+		Log::GetLog()->info("Fork build {} (ARK: Survival Evolved, Aquatica build) - https://github.com/bushome/AseApi-Aquatica", fork_build);
 		Log::GetLog()->info("Brought to you by ArkServerApi");
 		Log::GetLog()->info("https://github.com/orgs/ArkServerApi");
 		Log::GetLog()->info("Loading...\n");
