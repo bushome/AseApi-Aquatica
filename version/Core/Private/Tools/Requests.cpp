@@ -554,6 +554,12 @@ namespace API
 				Log::GetLog()->error("Request to {} failed - {}", url, exc.what());
 				response.setStatus(Poco::Net::HTTPResponse::HTTP_BAD_REQUEST);
 			}
+			catch (...)
+			{
+				// Runs on a pooled worker thread: anything escaping here would end the server
+				Log::GetLog()->error("Request to {} failed - unknown exception", url);
+				response.setStatus(Poco::Net::HTTPResponse::HTTP_BAD_REQUEST);
+			}
 
 			break;
 		}
