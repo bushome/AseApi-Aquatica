@@ -1,0 +1,24 @@
+# Dependencies and build
+
+**Category:** dependencies and build
+
+## Dependencies
+
+- OpenSSL 4.1.1 (the 3.6 line went out of support on 1 November 2026), built from an overlay port in `version/vcpkg_overlay_ports/openssl`.
+- POCO 1.15.4 and Detours from vcpkg in manifest mode, instead of the prebuilt OpenSSL 1.1.1k / 1.0.2q, POCO and NuGet Detours 4.0.1 libraries that were bundled before.
+- nlohmann/json 3.12.0.
+
+## Build
+
+- Visual Studio 2026 (v145 toolset), configuration `Ark|x64`, vcpkg manifest mode with the `x64-windows-static-md` triplet.
+- `out_lib/ArkApi.lib` is built from this repository; its exports match the official 3.56 `ArkApi.lib` plus the few functions this API adds (see [Plugins built against this API also load on the official AseApi](official-api-compat.md)).
+- Releases are built by GitHub Actions when a tag is pushed. The zip unpacks into `ShooterGame\Binaries\Win64` and includes `version.dll` with its `.pdb`, `config.json` and the Permissions plugin. `msdia140.dll` is required but not included.
+- The startup log shows the fork build on the line after `ARK: Server Api V3.56`.
+
+## Compatibility
+
+The API version stays 3.56, so plugins' `MinApiVersion` checks work as before.
+
+## Testing
+
+The built `version.dll` was checked for its OpenSSL version string (no 1.1.1k strings left), every plugin was rebuilt, and the test server booted with `VerifyHttpsCertificates: true`: all plugins loaded, including the third-party ones, 41 root certificates loaded, and a Discord webhook, a cross-server relay and a web store order all went through over HTTPS. See [TESTING.md](../../TESTING.md#what-was-tested).

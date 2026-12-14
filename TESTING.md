@@ -16,7 +16,7 @@ How the changes in this fork were tested, on what, and what was not covered. Upd
 | | Test server | Live maps |
 |---|---|---|
 | Game | ARK: Survival Evolved dedicated server, **Aquatica** build (`version.txt` 358.24) | Same |
-| API | This fork's build with the async console log (upstream #8), released as `v3.56-bb.2` | Built from this fork on 30 November 2026. Same code as `v3.56-bb.1` apart from the startup label: #5, the Aquatica header fixes, OpenSSL 4.1.0, POCO 1.15.4, Detours from vcpkg, nlohmann/json 3.12.0 |
+| API | This fork's build with the async console log, released as `v3.56-bb.2` | Built from this fork on 30 November 2026. Same code as `v3.56-bb.1` apart from the startup label: the runtime and declaration fixes, the Aquatica header fixes, OpenSSL 4.1.0, POCO 1.15.4, Detours from vcpkg, nlohmann/json 3.12.0 |
 | Databases | MariaDB 12.3 and SQLite (Permissions is tested on both) | Same |
 | VC Redist | v14.52.37029.0 | Same |
 | OS ENV | Windows 11 PRO Build 10.0.26300 | Same Host |
@@ -68,12 +68,14 @@ The test server runs the shared set plus four test-only plugins: Anti Flyer Carr
 
 | Change | How it was tested | Result |
 |---|---|---|
-| Upstream #5 (DGStudiosProduction): declarations, symbol lookups, plugin lifetime and runtime fixes | Runs on the live maps; ASE test-server smoke test on 18 Nov: boot, player login, RCON `DoExit` | Boot and login passed, clean exit. ServerPerformance reported two engine functions missing on this build; its own guards switch those features off |
-| Header fixes on top of #5 | Declarations compared with the Aquatica server's PDB (linked 18 Dec 2025); the full plugin set rebuilt against the headers | All plugins load and run |
-| OpenSSL 4.1.0, POCO 1.15.4, Detours from vcpkg | Built `version.dll` checked for its OpenSSL version string; every plugin rebuilt; test-server boot with `VerifyHttpsCertificates: true` | `OpenSSL 4.1.0 23 Oct 2026` embedded, no 1.1.1k strings left. All 35 plugins of the test server at the time loaded, including the third-party ones. 41 root certificates loaded; PlayerLogin's Discord join post, the ServerComms relay and a Tip4serv order all went through over HTTPS |
+| [Declarations, symbol lookups, plugin lifetime and runtime fixes](docs/changes/plugin-runtime-fixes.md) (DGStudiosProduction) | Runs on the live maps; ASE test-server smoke test on 18 Nov: boot, player login, RCON `DoExit` | Boot and login passed, clean exit. ServerPerformance reported two engine functions missing on this build; its own guards switch those features off |
+| [Aquatica header fixes](docs/changes/aquatica-headers.md) | Declarations compared with the Aquatica server's PDB (linked 18 Dec 2025); the full plugin set rebuilt against the headers | All plugins load and run |
+| [OpenSSL 4.1.0, POCO 1.15.4, Detours from vcpkg](docs/changes/dependencies-and-build.md) | Built `version.dll` checked for its OpenSSL version string; every plugin rebuilt; test-server boot with `VerifyHttpsCertificates: true` | `OpenSSL 4.1.0 23 Oct 2026` embedded, no 1.1.1k strings left. All 35 plugins of the test server at the time loaded, including the third-party ones. 41 root certificates loaded; PlayerLogin's Discord join post, the ServerComms relay and a Tip4serv order all went through over HTTPS |
 | nlohmann/json 3.12.0 | Same runs as above | Passed |
 
-### Async console log (upstream #8, fork `v3.56-bb.2`)
+### Async console log
+
+Released as `v3.56-bb.2`. Details: [Console log lines written on a background thread](docs/changes/async-console-log.md).
 
 Measured with LogBench on the test server, before and after, with the same unchanged plugin binary. Before: 12 runs; after: 16 runs. Both covered the console window visible and minimized, and `FlushLogsImmediately` true and false. Each run was 1,500 lines.
 
@@ -101,7 +103,5 @@ It reports median, p95, p99, maximum and mean per line, whether a console window
 
 ## Not covered
 
-- Server builds older than Aquatica. A function missing from an older build is logged and its hook is not installed; this fork is tested on Aquatica only.
+- Server builds older than Aquatica. A function missing from an older build is logged and its hook is not installed; this repository is tested on Aquatica only. Pre-Aquatica builds are covered by [bushome/AseApi](https://github.com/bushome/AseApi).
 - Plugins outside this cluster's set.
-
-Discussion about the bundled spdlog/fmt: [ArkServerApi/AseApi#7](https://github.com/ArkServerApi/AseApi/issues/7).

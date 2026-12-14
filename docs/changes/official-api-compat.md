@@ -1,0 +1,22 @@
+# Plugins built against this API also load on the official AseApi
+
+**Category:** plugin compatibility · **Affects:** plugin authors
+
+## Problem
+
+This API exports a few functions the official AseApi 3.56 doesn't have: `const char*` versions of the address, data address and bitfield lookups, `FindNativeOffset`, `FindNativeBitField`, `LogDeprecatedUse` and `GetLogFlushLevel`. Header code called them directly, so a plugin built against these headers imported them and failed to load on the official API. `RunHiddenCommand` called a virtual function that only this API has; on the official API that vtable slot doesn't exist and the call would crash.
+
+## Change
+
+- Header code no longer imports the functions this API adds. They are found at run time (`API::Compat` in `Base.h`); on the official AseApi, the `std::string` functions it already exports are used instead. Cached lookups still resolve once per call site.
+- `RunHiddenCommand` only calls the extra virtual when the API has it; on the official AseApi the command runs directly.
+
+On the official API an unknown function name resolves to the module base and an unknown field to offset 0, as it always has there; plugins that check for missing functions should keep doing so.
+
+## Compatibility
+
+Exports are unchanged, so existing plugins are unaffected. A plugin built against these headers needs only the exports the official `ArkApi.lib` already has.
+
+## Testing
+
+The imports of rebuilt plugins were checked against the official 3.56 export list: ArkShop needs 12 imports and Permissions 8, all present in the official API. A pre-Aquatica server running the official API loaded the full plugin set built against these headers. See [TESTING.md](../../TESTING.md).

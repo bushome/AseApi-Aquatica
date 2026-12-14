@@ -2,7 +2,7 @@ name: Release
 
 # Builds the ASE server API (version.dll) and the Permissions plugin from the
 # ASE-Plugins fork, and publishes a zip whose root is the server's Win64 folder
-# (the same layout as the upstream API zip, without msdia140.dll).
+# (the same layout as the official AseApi release zip, without msdia140.dll).
 # Push a tag named v<fork_build> (for example v3.56-bb.1) to publish;
 # "Run workflow" on the Actions tab builds the zip without publishing.
 
