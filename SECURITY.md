@@ -1,29 +1,18 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
-The supported versions of the framework can be found in the table below.
-<table>
-  <thead>
-    <tr>
-      <th>Version</th>
-      <th>Supported</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr >
-      <td align="left"> >= 3.5.4</td>
-      <td align="center">✔</td>
-    </tr>
-    <tr>
-      <td align="left"> <= 3.5.3</td>
-      <td align="center">❌</td>
-    </tr>
-  </tbody>
-</table>
+Only the latest release of this repository, and the current `main` branch, receive fixes.
 
-Please ensure that you are running the latest version of the API on any production servers.
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Please don't open a public issue with the details of a vulnerability, especially one that a player can trigger.
 
-If the event that you've found a vulnerabilty that is unpatched in a supported framework build, you can join our [Discord](https://discord.gg/2uRNp99M9r) server to report the issue directly, or you can report it as an [Issue directly on GitHub](../../issues).
+- Use GitHub's private reporting: the **Security** tab of this repository, then **Report a vulnerability**.
+- If that isn't available to you, open an issue that only says you have a security report and asks for a private contact. Leave out the details.
+
+Include the affected version, what an attacker can do, and the steps to reproduce it.
+
+## Disclosure
+
+Reports are acknowledged as soon as possible. Once a fix is released, the problem is described on its page in [docs/changes](docs/changes/README.md). Full reproduction steps for an issue that also affects other builds are published 30 days after the fix, or earlier if those builds are fixed, so servers have time to update.
