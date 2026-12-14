@@ -4,7 +4,8 @@ name: Release
 # ASE-Plugins fork, and publishes a zip whose root is the server's Win64 folder
 # (the same layout as the official AseApi release zip, without msdia140.dll).
 # Push a tag named v<fork_build> (for example v3.56-bb.1) to publish;
-# "Run workflow" on the Actions tab builds the zip without publishing.
+# "Run workflow" on the Actions tab builds it and creates a draft release for that
+# tag (not public until you publish it; publishing creates the tag on the built commit).
 
 on:
   push:
@@ -92,17 +93,13 @@ jobs:
           "zip=$zip" >> $env:GITHUB_OUTPUT
           Get-ChildItem -Recurse $root | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
 
-      - uses: actions/upload-artifact@v6
-        with:
-          name: AseApi-${{ steps.label.outputs.label }}
-          path: |
-            ${{ steps.package.outputs.zip }}
-            ArkApi.lib
 
-      - name: Release
-        if: github.ref_type == 'tag'
+      - name: Release (draft when run by hand)
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.label.outputs.label }}
+          target_commitish: ${{ github.sha }}
+          draft: ${{ github.ref_type != 'tag' }}
           name: AseApi ${{ steps.label.outputs.label }}
           body: |
             Fork build of AseApi 3.56 for the current **Aquatica** build of the ARK: Survival Evolved dedicated server. See the [change pages](https://github.com/bushome/AseApi-Aquatica/blob/main/docs/changes/README.md) for what changed.
