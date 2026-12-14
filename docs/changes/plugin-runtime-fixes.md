@@ -22,6 +22,14 @@
 
 Exports are kept, so existing plugin binaries keep loading. Plugins rebuilt against these headers get the corrected declarations; source that uses a deprecated declaration still compiles and is reported once at run time.
 
+## How to verify it yourself
+
+Run on a test server, never live. Our runs used the ASE dedicated server (Aquatica, `version.txt` 358.24; the pre-Aquatica checks on Steam build 13834083) with AseApi 3.56; the steps hold on any build where the functions involved are unchanged.
+
+1. **Cleanup on unload:** load a plugin that registers a chat or console command and a timer, then `plugins.unload <name>`. On the fork the command answers as unknown and the timer stops; on stock 3.56 the command stays registered and calls into the unloaded plugin (the server can crash when it's used).
+2. **Deprecated declarations:** a plugin built against these headers that uses a declaration kept as deprecated logs one line naming the plugin and the declaration, once.
+3. **New settings:** each new `config.json` setting defaults to the old behaviour; for example, `"VerifyHttpsCertificates": true` makes HTTPS requests check certificates, and a request to a host with a bad certificate then fails with a logged error.
+
 ## Testing
 
 In use on every live map of the test cluster. Test-server smoke test: boot, player login, RCON `DoExit`, clean exit. A plugin that probes for engine functions reported two missing on this build and switched those features off through its own guards. See [TESTING.md](../../TESTING.md#what-was-tested).

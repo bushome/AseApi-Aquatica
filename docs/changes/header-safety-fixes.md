@@ -12,6 +12,10 @@ Carried in both maintained AseApi lines (Aquatica and pre-Aquatica).
 
 Header-only. Plugins get the fixes when they are rebuilt.
 
+## How to verify it yourself
+
+These are header-only fixes for error paths (a throwing copy constructor, a format string that throws), so they don't show in normal play. Verified by reading the code. Small stand-alone tests that throw on purpose will be added to `tests/` and linked here.
+
 ## Testing
 
 Part of every build of both lines; the plugin set is rebuilt and run against them. See [TESTING.md](../../TESTING.md).

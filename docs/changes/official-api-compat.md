@@ -17,6 +17,12 @@ On the official API an unknown function name resolves to the module base and an 
 
 Exports are unchanged, so existing plugins are unaffected. A plugin built against these headers needs only the exports the official `ArkApi.lib` already has.
 
+## How to verify it yourself
+
+1. Build a plugin against these headers.
+2. From an x64 Developer PowerShell, run [`tests/Check-OfficialImports.ps1`](../../tests/Check-OfficialImports.ps1) `-Plugin <path to the plugin DLL>`. It lists what the plugin imports from `version.dll` and checks each against the official 3.56 export list in [`docs/reference`](../reference/official-aseapi-3.56-exports.txt). A pass means the plugin loads on the official AseApi too.
+3. To see it in game, put the plugin on a server running the official AseApi 3.56 and start it: the plugin loads.
+
 ## Testing
 
 The imports of rebuilt plugins were checked against the official 3.56 export list: ArkShop needs 12 imports and Permissions 8, all present in the official API. A pre-Aquatica server running the official API loaded the full plugin set built against these headers. See [TESTING.md](../../TESTING.md).

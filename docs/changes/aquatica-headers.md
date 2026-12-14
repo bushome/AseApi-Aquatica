@@ -16,6 +16,11 @@ Server builds older than Aquatica are maintained separately in [AseApi (pre-Aqua
 
 Plugins that use these declarations should be rebuilt against these headers.
 
+## How to verify it yourself
+
+1. Start an Aquatica server (`version.txt` 358.24) with this API. The API reads the server's PDB at startup and logs any function it can't find; with these headers, none of the declarations listed above is reported missing.
+2. Rebuild a plugin that uses one of them against these headers; code that uses an old form kept as deprecated still compiles and is reported once at run time.
+
 ## Testing
 
 Declarations compared with the Aquatica server's PDB; the full plugin set rebuilt against the headers; all plugins load and run. See [TESTING.md](../../TESTING.md#what-was-tested).
