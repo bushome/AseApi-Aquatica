@@ -45,7 +45,7 @@ All 8 live maps run this set (versions from the Aquatica map; the key plugins we
 | ServerComms | 1.0 | ours |
 | ServerPerformance | 1.0 | ours |
 | Spawn Control | 1.1 | ours |
-| ShopUIProbe | 1.0 | ours, read-only diagnostic, not published |
+| an in-house diagnostic plugin | 1.0 | ours, read-only, not published |
 | DinoFinder | 1.22 | |
 | DinoLimit | 1.9 | |
 | Dino Utilities | 1.31 | |
