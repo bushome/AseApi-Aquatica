@@ -68,17 +68,8 @@
     <Filter Include="Core\Private\Ark">
       <UniqueIdentifier>{c7d53d29-62a7-4d13-b1a2-8c76c6565ce0}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Core\Private\Atlas">
-      <UniqueIdentifier>{a0a3062f-3730-4f50-812a-72409ba31928}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Core\Public\API\Atlas">
-      <UniqueIdentifier>{d3166ee6-2d6e-4a77-8ac2-d9fbaca1fd55}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Core\Public\Ark">
       <UniqueIdentifier>{b3e6d8bd-62de-4dc1-958d-03077e99c9cb}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Core\Public\Atlas">
-      <UniqueIdentifier>{bab0c67e-ce63-4e52-9209-74abbfd6ffaf}</UniqueIdentifier>
     </Filter>
     <Filter Include="Core\Private\UE">
       <UniqueIdentifier>{15bcd933-8ce4-40d3-81a0-8add08818c9b}</UniqueIdentifier>
@@ -373,47 +364,11 @@
     <ClInclude Include="Core\Public\API\Base.h">
       <Filter>Core\Public\API</Filter>
     </ClInclude>
-    <ClInclude Include="Core\Private\Atlas\HooksImpl.h">
-      <Filter>Core\Private\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Private\Atlas\ApiUtils.h">
-      <Filter>Core\Private\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Private\Atlas\AtlasBaseApi.h">
-      <Filter>Core\Private\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\Other.h">
-      <Filter>Core\Public\API\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\PrimalStructure.h">
-      <Filter>Core\Public\API\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\Tribe.h">
-      <Filter>Core\Public\API\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\Actor.h">
-      <Filter>Core\Public\API\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\GameMode.h">
-      <Filter>Core\Public\API\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\GameState.h">
-      <Filter>Core\Public\API\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\Inventory.h">
-      <Filter>Core\Public\API\Atlas</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\Atlas.h">
-      <Filter>Core\Public\API\Atlas</Filter>
-    </ClInclude>
     <ClInclude Include="Core\Public\ICommands.h">
       <Filter>Core\Public</Filter>
     </ClInclude>
     <ClInclude Include="Core\Public\IApiUtils.h">
       <Filter>Core\Public</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\API\Atlas\Enums.h">
-      <Filter>Core\Public\API\Atlas</Filter>
     </ClInclude>
     <ClInclude Include="Core\Public\API\ARK\Enums.h">
       <Filter>Core\Public\API\ARK</Filter>
@@ -423,9 +378,6 @@
     </ClInclude>
     <ClInclude Include="Core\Public\Ark\ArkApiUtils.h">
       <Filter>Core\Public\Ark</Filter>
-    </ClInclude>
-    <ClInclude Include="Core\Public\Atlas\AtlasApiUtils.h">
-      <Filter>Core\Public\Atlas</Filter>
     </ClInclude>
     <ClInclude Include="Core\Public\Timer.h">
       <Filter>Core\Public</Filter>
@@ -477,15 +429,6 @@
     </ClCompile>
     <ClCompile Include="Core\Private\Ark\ApiUtils.cpp">
       <Filter>Core\Private\Ark</Filter>
-    </ClCompile>
-    <ClCompile Include="Core\Private\Atlas\HooksImpl.cpp">
-      <Filter>Core\Private\Atlas</Filter>
-    </ClCompile>
-    <ClCompile Include="Core\Private\Atlas\ApiUtils.cpp">
-      <Filter>Core\Private\Atlas</Filter>
-    </ClCompile>
-    <ClCompile Include="Core\Private\Atlas\AtlasBaseApi.cpp">
-      <Filter>Core\Private\Atlas</Filter>
     </ClCompile>
     <ClCompile Include="Core\Private\Tools\Timer.cpp">
       <Filter>Core\Private\Tools</Filter>

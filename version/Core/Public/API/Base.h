@@ -235,25 +235,15 @@ struct FMultiUseEntry;
 template <typename T>
 struct FDataStore;
 
-// Atlas
-
-struct ADirectionalLight;
 struct ACustomActorList;
 struct ADestroyedMeshActor;
 
 struct ALevelScriptActor;
 struct ADayCycleManager;
 struct ASOTFNotification;
-struct ATreasureMapManager;
-struct AShipPathManager;
 struct AOceanDinoManager;
-struct AOceanVolume;
-struct ASeamlessVolumeManager;
 
 struct APrimalStructureWaterPipe;
-struct APrimalStructureClaimFlag;
-struct APrimalStructureSeating_DriverSeat;
-struct APrimalRaft;
 
 struct ADroppedItemLowQuality;
 
@@ -289,7 +279,6 @@ struct FNetworkGUID { unsigned int Value; };
 struct FLevelActorVisibilityState {};
 struct FShorelineProps;
 struct FShorelineMetadata;
-struct FAtlasSaveObjectData;
 struct FOctreeElementSimple;
 struct FTraceHandle;
 struct FTraceDatum;

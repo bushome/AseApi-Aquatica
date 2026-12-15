@@ -5,7 +5,6 @@
 #include <fstream>
 #include <json.hpp>
 #include "Core/Private/Ark/ArkBaseApi.h"
-#include "Core/Private/Atlas/AtlasBaseApi.h"
 #include "Core/Public/Logger/Logger.h"
 #include "Core/Public/Tools.h"
 #include "Core/Private/Helpers.h"
@@ -136,10 +135,6 @@ std::string DetectGame()
 			{
 				return "Ark";
 			}
-			if (name == "AtlasApi")
-			{
-				return "Atlas";
-			}
 		}
 	}
 
@@ -186,8 +181,6 @@ void Init()
 	const std::string game_name = DetectGame();
 	if (game_name == "Ark")
 		API::game_api = std::make_unique<API::ArkBaseApi>();
-	else if (game_name == "Atlas")
-		API::game_api = std::make_unique<API::AtlasBaseApi>();
 	else
 	{
 		Log::GetLog()->critical("Failed to detect game");

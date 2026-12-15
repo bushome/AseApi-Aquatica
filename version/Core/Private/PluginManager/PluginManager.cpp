@@ -748,7 +748,6 @@ namespace API
 				continue;
 			}
 
-#ifndef ATLAS_GAME // not on ATLAS
 			// Save the world in case the unload/load procedure causes crash
 			if (save_world)
 			{
@@ -758,7 +757,6 @@ namespace API
 
 				save_world = false; // do not save again if multiple plugins are reloaded in this loop
 			}
-#endif
 
 			pending_reloads_.push_back({filename});
 		}
