@@ -42,6 +42,7 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 ### Dependencies and build
 
 - OpenSSL 4.1.1, POCO 1.15.4 and Detours from vcpkg instead of the old prebuilt libraries; nlohmann/json 3.12.0. [Details](docs/changes/dependencies-and-build.md)
+- Atlas support removed: this API is for ASE only, and the Ark headers no longer depend on include order. [Details](docs/changes/atlas-removed.md)
 
 ### Known limitation
 

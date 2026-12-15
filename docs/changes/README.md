@@ -27,6 +27,7 @@ New changes get a page here when they are added.
 ## Dependencies and build
 
 - [Dependencies and build](dependencies-and-build.md)
+- [Atlas removed](atlas-removed.md)
 
 ## Known limitation
 
