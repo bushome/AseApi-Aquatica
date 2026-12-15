@@ -1,7 +1,6 @@
 #include "Hooks.h"
 
 #include <intrin.h>
-#include <TlHelp32.h>
 
 #include <string>
 
@@ -81,39 +80,6 @@ namespace API
 		SetThunkDestination(target.entry, next);
 	}
 
-	namespace
-	{
-		// Holds the process heap lock (HeapLock) for the thread-suspension window in AttachTarget. The C++
-		// runtime and Detours allocate from the process heap.
-		class HeapWindow
-		{
-		public:
-			HeapWindow() = default;
-			HeapWindow(const HeapWindow&) = delete;
-			HeapWindow& operator=(const HeapWindow&) = delete;
-			~HeapWindow() { Unlock(); }
-
-			void Lock()
-			{
-				heap_ = GetProcessHeap();
-				if (heap_ && !HeapLock(heap_))
-					heap_ = nullptr;
-			}
-
-			void Unlock()
-			{
-				if (heap_)
-				{
-					HeapUnlock(heap_);
-					heap_ = nullptr;
-				}
-			}
-
-		private:
-			HANDLE heap_ = nullptr;
-		};
-	}
-
 	bool Hooks::AttachTarget(Target& target, const std::shared_ptr<Hook>& hook)
 	{
 		target.entry = AllocateThunk(hook->detour);
@@ -121,43 +87,6 @@ namespace API
 		{
 			Log::GetLog()->error("Failed to allocate hook memory for {}", hook->name);
 			return false;
-		}
-
-		// Open the handles before suspending any thread. The current thread is excluded
-		// because Detours already runs the transaction on it.
-		using ThreadHandle = std::unique_ptr<void, decltype(&CloseHandle)>;
-		std::vector<ThreadHandle> threads;
-		// Core hooks are installed at process startup before the engine can call them.
-		// Later registrations have no such guarantee.
-		if (!bootstrap_)
-		{
-			const HANDLE raw_snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-			if (raw_snapshot == INVALID_HANDLE_VALUE)
-				return false;
-			const ThreadHandle snapshot(raw_snapshot, CloseHandle);
-			THREADENTRY32 item{ sizeof(item) };
-			if (!Thread32First(snapshot.get(), &item))
-				return false;
-			do
-			{
-				if (item.th32OwnerProcessID != GetCurrentProcessId() || item.th32ThreadID == GetCurrentThreadId())
-					continue;
-
-				const HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT
-				                                | SYNCHRONIZE, FALSE, item.th32ThreadID);
-				if (!thread)
-				{
-					if (GetLastError() == ERROR_INVALID_PARAMETER)
-						continue; // the thread exited since the snapshot
-					Log::GetLog()->error("Could not open a server thread while installing {}", hook->name);
-					return false;
-				}
-				ThreadHandle handle(thread, CloseHandle);
-				threads.push_back(std::move(handle));
-			}
-			while (Thread32Next(snapshot.get(), &item));
-			if (GetLastError() != ERROR_NO_MORE_FILES)
-				return false;
 		}
 
 		LPVOID pointer = target.address;
@@ -170,36 +99,23 @@ namespace API
 			return false;
 		}
 
+		// Only the installing thread is enlisted, as in upstream AseApi. Suspending the other server threads
+		// (3 to 15 December 2026) deadlocked with any plugin that suspends threads itself, such as a profiler:
+		// each side could end up suspended by the other.
+		error = DetourUpdateThread(GetCurrentThread());
+		if (error != NO_ERROR)
+		{
+			Log::GetLog()->error("Failed to update thread for {} ({})", hook->name, error);
+			DetourTransactionAbort();
+			return false;
+		}
+
 		error = DetourAttachEx(&pointer, target.entry, &trampoline, nullptr, nullptr);
 		if (error != NO_ERROR || trampoline == nullptr)
 		{
 			Log::GetLog()->error("Failed to attach hook for {} ({})", hook->name, error);
 			DetourTransactionAbort();
 			return false;
-		}
-
-		// From the first DetourUpdateThread to the commit, enlisted threads are suspended while Detours still
-		// allocates and frees: each DetourUpdateThread allocates, and the commit frees its records before
-		// resuming the threads. A thread suspended while it held the process heap lock would then block this
-		// thread forever. Holding the heap lock across the window means no thread can be suspended while
-		// holding it (one that tries to allocate waits outside the lock), and this thread can re-enter it.
-		// Nothing else in the window may take a lock: log only after the lock is released.
-		HeapWindow heap;
-		if (!threads.empty())
-			heap.Lock();
-
-		for (const auto& thread : threads)
-		{
-			if (WaitForSingleObject(thread.get(), 0) == WAIT_OBJECT_0)
-				continue;
-			error = DetourUpdateThread(thread.get());
-			if (error != NO_ERROR)
-			{
-				DetourTransactionAbort(); // resumes the enlisted threads
-				heap.Unlock();
-				Log::GetLog()->error("Failed to update a server thread for {} ({})", hook->name, error);
-				return false;
-			}
 		}
 
 		// the trampoline code is at the start of the detours trampoline and is ready before commit
@@ -210,7 +126,6 @@ namespace API
 		*hook->original = hook->thunk;
 
 		error = DetourTransactionCommit();
-		heap.Unlock();
 		if (error != NO_ERROR)
 		{
 			Log::GetLog()->error("Failed to commit Detour Transaction for {} ({})", hook->name, error);
@@ -361,12 +276,6 @@ namespace API
 		Relink(*target);
 
 		return true;
-	}
-
-	void Hooks::FinishBootstrap()
-	{
-		std::lock_guard<std::mutex> lock(mutex_);
-		bootstrap_ = false;
 	}
 
 	void Hooks::PauseModuleHooks(HMODULE module)

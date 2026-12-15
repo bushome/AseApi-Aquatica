@@ -11,7 +11,7 @@ New changes get a page here when they are added.
 - [Declarations, symbol lookups, plugin lifetime and runtime fixes](plugin-runtime-fixes.md) (by DGStudiosProduction; both lines)
 - [Aquatica header fixes](aquatica-headers.md)
 - [Header safety fixes: `TIndirectArray`, `FCrc::MemCrc32`, `FString::Format`](header-safety-fixes.md) (both lines)
-- [Hook installation no longer hangs on the heap lock](hook-installation.md) (both lines)
+- [Hook installation no longer suspends other threads](hook-installation.md) (both lines)
 
 ## Plugin compatibility
 

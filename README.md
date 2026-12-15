@@ -26,7 +26,7 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 - Declarations checked against the server's PDB, unknown names no longer resolve to an address, cached lookups, plugin registrations removed on unload, plugin callback exceptions caught, pooled request threads (by DGStudiosProduction). [Details](docs/changes/plugin-runtime-fixes.md)
 - Header fixes from a check against the Aquatica server's PDB. [Details](docs/changes/aquatica-headers.md)
 - `TIndirectArray`, `FCrc::MemCrc32` and `FString::Format` header fixes. [Details](docs/changes/header-safety-fixes.md)
-- Installing a hook after startup can no longer hang the server on the heap lock. [Details](docs/changes/hook-installation.md)
+- Installing a hook no longer suspends other server threads, which could freeze the server alongside a plugin that suspends threads itself (a profiler, for example). [Details](docs/changes/hook-installation.md)
 
 ### Plugin compatibility
 

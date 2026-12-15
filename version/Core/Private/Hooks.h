@@ -32,7 +32,6 @@ namespace API
 		void RemoveModuleHooks(HMODULE module);
 		void PauseModuleHooks(HMODULE module);
 		void ResumeModuleHooks(HMODULE module);
-		void FinishBootstrap();
 
 	private:
 		// jmp qword ptr [rip+2]; int3; int3; dq destination
@@ -74,6 +73,5 @@ namespace API
 		size_t thunk_page_used_{0};
 
 		std::mutex mutex_;
-		bool bootstrap_{true};
 	};
 } // namespace API

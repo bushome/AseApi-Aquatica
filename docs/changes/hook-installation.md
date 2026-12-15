@@ -1,16 +1,20 @@
-# Hook installation: suspended threads and the heap lock
+# Hook installation: other threads are no longer suspended
 
-**Category:** bug fixes · **Affects:** plugins that install hooks after startup, especially ones that start threads in `Plugin_Init` (both lines)
+**Category:** bug fixes · **Affects:** servers that run a plugin which suspends threads itself, such as a profiler (both lines)
 
 ## Problem
 
-Since 3 December 2026, a hook installed after startup (any plugin's `SetHook`) enlists every other server thread in the Detours transaction. Detours suspends each of them until the hook is committed, and moves any thread that was partway through the bytes being replaced. Detours also allocates while those threads are suspended: each `DetourUpdateThread` allocates, and the commit frees its records before resuming the threads. If a thread was suspended while it held the process heap lock, the installing thread's next allocation waited for it forever and the server hung. Plugins that start worker threads in `Plugin_Init` and then install hooks were the most likely to hit it. Reported by DGLeon on 15 December 2026.
+From 3 to 15 December 2026, a hook installed after startup (any plugin's `SetHook`) enlisted every other server thread in the Detours transaction, which suspends each of them until the hook is committed. The aim was to move any thread caught partway through the bytes being replaced.
+
+Two things that suspend threads can deadlock each other. A plugin that suspends threads itself, such as a sampling profiler, could suspend the installing thread while the installer suspended it, and each then waited for the other: the server froze for good. Reported by DGLeon on 15 December 2026, whose profiler plugin froze this way when another plugin installed a hook. Detours also allocates while the threads are suspended, so a thread suspended while it held the process heap lock could hang the installer the same way.
 
 ## Change
 
-The installing thread takes the process heap lock (`HeapLock`) before it suspends any thread and releases it right after the commit or abort. No thread can then be suspended while holding the heap lock: one that tries to allocate in that window waits outside the lock until the hook is in place. The installing thread can re-enter the lock, so Detours' own allocations still work. Errors are logged only after the lock is released.
+Only the installing thread is enlisted, as in upstream AseApi. No other thread is suspended when a hook is installed, so neither deadlock can happen.
 
-Hooks installed at startup, before plugins load, were never affected: they don't enlist other threads.
+What this gives up: a thread that is executing the first few bytes of a function at the exact moment they are replaced could run a partly written instruction. Upstream AseApi has always accepted this; it needs a hook to be installed on a function that another thread is entering at that instant.
+
+The unload check that scans plugin threads' stacks still suspends threads, one at a time and only while a plugin is being unloaded or reloaded.
 
 ## Compatibility
 
@@ -18,7 +22,7 @@ No plugin changes or rebuilds. Hook behaviour is unchanged.
 
 ## How to verify it yourself
 
-Load a plugin that starts a thread allocating in a loop in `Plugin_Init` and then calls `SetHook` several times. Before this change the server could hang during plugin load; with it, the plugin loads.
+Run a plugin that suspends and resumes server threads in a loop, and load or reload a plugin that installs hooks: the server keeps running.
 
 ## Testing
 
