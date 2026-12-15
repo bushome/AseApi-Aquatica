@@ -81,6 +81,39 @@ namespace API
 		SetThunkDestination(target.entry, next);
 	}
 
+	namespace
+	{
+		// Holds the process heap lock (HeapLock) for the thread-suspension window in AttachTarget. The C++
+		// runtime and Detours allocate from the process heap.
+		class HeapWindow
+		{
+		public:
+			HeapWindow() = default;
+			HeapWindow(const HeapWindow&) = delete;
+			HeapWindow& operator=(const HeapWindow&) = delete;
+			~HeapWindow() { Unlock(); }
+
+			void Lock()
+			{
+				heap_ = GetProcessHeap();
+				if (heap_ && !HeapLock(heap_))
+					heap_ = nullptr;
+			}
+
+			void Unlock()
+			{
+				if (heap_)
+				{
+					HeapUnlock(heap_);
+					heap_ = nullptr;
+				}
+			}
+
+		private:
+			HANDLE heap_ = nullptr;
+		};
+	}
+
 	bool Hooks::AttachTarget(Target& target, const std::shared_ptr<Hook>& hook)
 	{
 		target.entry = AllocateThunk(hook->detour);
@@ -145,6 +178,16 @@ namespace API
 			return false;
 		}
 
+		// From the first DetourUpdateThread to the commit, enlisted threads are suspended while Detours still
+		// allocates and frees: each DetourUpdateThread allocates, and the commit frees its records before
+		// resuming the threads. A thread suspended while it held the process heap lock would then block this
+		// thread forever. Holding the heap lock across the window means no thread can be suspended while
+		// holding it (one that tries to allocate waits outside the lock), and this thread can re-enter it.
+		// Nothing else in the window may take a lock: log only after the lock is released.
+		HeapWindow heap;
+		if (!threads.empty())
+			heap.Lock();
+
 		for (const auto& thread : threads)
 		{
 			if (WaitForSingleObject(thread.get(), 0) == WAIT_OBJECT_0)
@@ -152,7 +195,8 @@ namespace API
 			error = DetourUpdateThread(thread.get());
 			if (error != NO_ERROR)
 			{
-				DetourTransactionAbort(); // resume enlisted threads before logging
+				DetourTransactionAbort(); // resumes the enlisted threads
+				heap.Unlock();
 				Log::GetLog()->error("Failed to update a server thread for {} ({})", hook->name, error);
 				return false;
 			}
@@ -166,6 +210,7 @@ namespace API
 		*hook->original = hook->thunk;
 
 		error = DetourTransactionCommit();
+		heap.Unlock();
 		if (error != NO_ERROR)
 		{
 			Log::GetLog()->error("Failed to commit Detour Transaction for {} ({})", hook->name, error);
