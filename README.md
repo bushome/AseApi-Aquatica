@@ -63,6 +63,8 @@ Visual Studio 2026 (v145 toolset), configuration `Ark|x64`, with vcpkg in manife
 
 The code reviews and the changes in this fork were done with the help of AI models: Claude Opus 5.5 and GPT 6.2 Sol. Every change is tested privately on a separate test server first, then runs on the maintainer's live production cluster, where it gets further review under real player load before and after release. The results and the steps to check them yourself are in [docs/changes](docs/changes/README.md) and [TESTING.md](TESTING.md).
 
+The coding conventions and the review and testing process are documented in [bushome/standards](https://github.com/bushome/standards).
+
 ## History and credits
 
 AseApi is published upstream by the `ArkServerApi` organization and descends from the original ASE Server API by Michidu ([Michidu/ARK-Server-API](https://github.com/Michidu/ARK-Server-API)). This fork builds on their work; changes by other contributors are credited on their pages in [docs/changes](docs/changes/README.md).
