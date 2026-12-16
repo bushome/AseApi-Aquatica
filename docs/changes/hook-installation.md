@@ -22,8 +22,10 @@ No plugin changes or rebuilds. Hook behaviour is unchanged.
 
 ## How to verify it yourself
 
-Run a plugin that suspends and resumes server threads in a loop, and load or reload a plugin that installs hooks: the server keeps running.
+Run a plugin that suspends server threads itself, such as a sampling profiler or a hang watchdog that captures every thread's stack, and load plugins that install hooks: the server keeps running.
+
+A synthetic test plugin was tried on 15 December 2026 and removed again. It installed hooks while its own threads suspended the installing thread and a heap-allocating thread, but it passed against a build that still suspended threads as well, so it couldn't show the difference.
 
 ## Testing
 
-Pending: a build of both lines on the ASE test server, and a retest by the reporter. See [TESTING.md](../../TESTING.md).
+The reverted build boots with the full plugin set on the ASE test server (15 December 2026). Pending: a retest by the reporter with the plugin that froze. See [TESTING.md](../../TESTING.md).
