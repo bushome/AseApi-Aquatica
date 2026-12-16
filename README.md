@@ -13,6 +13,12 @@ This is an independently maintained fork of [ArkServerApi/AseApi](https://github
 
 The two lines share the runtime and non-game headers; game declarations are checked against each build's own PDB. On a build it doesn't target, a function missing from the server is logged and its hook is not installed, so features that rely on it will not work there.
 
+## Requirement: a current Visual C++ runtime
+
+The API is built with Visual Studio 2026 and needs the x64 Visual C++ runtime, version 14.44 or later, in `ShooterGame\Binaries\Win64`: `msvcp140*.dll`, `vcruntime140*.dll` and `concrt140.dll`, from the latest Visual C++ Redistributable or a Visual Studio 2026 install. The server loads the runtime files in its own folder instead of the system's, and an ASE install can still carry old ones (the `preaquatica` branch ships the 2018 runtime, 14.16).
+
+With a runtime that is too old the server fails to start with `0xc0000142`, and the Windows Application log shows an access violation (`0xc0000005`) in `MSVCP140.dll`. A SteamCMD update with `validate` can put the old files back, so copy the current ones again after each update.
+
 ## Releases
 
 Releases are on this repository's [Releases](https://github.com/bushome/AseApi-Aquatica/releases) page and are labelled `3.56-bb.<n>`. The API version stays 3.56, so plugins' `MinApiVersion` checks work as before, and the startup log shows the fork build on the line after `ARK: Server Api V3.56`.
@@ -51,7 +57,7 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 
 ## Install
 
-Releases unzip into `ShooterGame\Binaries\Win64`: `version.dll` (with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Keep your own config files. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or [bushome/ASEBinaries](https://github.com/bushome/ASEBinaries).
+Releases unzip into `ShooterGame\Binaries\Win64`: `version.dll` (with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Keep your own config files. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or [bushome/ASEBinaries](https://github.com/bushome/ASEBinaries). The Visual C++ runtime in `Win64` must be current too; see [the requirement above](#requirement-a-current-visual-c-runtime).
 
 ## Testing
 
