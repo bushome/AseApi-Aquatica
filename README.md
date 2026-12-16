@@ -17,7 +17,7 @@ The two lines share the runtime and non-game headers; game declarations are chec
 
 The API is built with Visual Studio 2026 and needs the x64 Visual C++ runtime, version 14.44 or later, in `ShooterGame\Binaries\Win64`: `msvcp140*.dll`, `vcruntime140*.dll` and `concrt140.dll`, from the latest Visual C++ Redistributable or a Visual Studio 2026 install. The server loads the runtime files in its own folder instead of the system's, and an ASE install can still carry old ones (the `preaquatica` branch ships the 2018 runtime, 14.16).
 
-With a runtime that is too old the server fails to start with `0xc0000142`, and the Windows Application log shows an access violation (`0xc0000005`) in `MSVCP140.dll`. ASE no longer gets game updates, but validating the install with SteamCMD can put the old files back, so copy the current ones in again after a validate.
+With a runtime that is too old the server fails to start with `0xc0000142`, and the Windows Application log shows an access violation (`0xc0000005`) in `MSVCP140.dll`. ASE no longer gets game updates, so only a fresh install or a SteamCMD `validate` puts old runtime files in `Win64`; copy the current ones in after either.
 
 ## Releases
 
