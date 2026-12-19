@@ -3,13 +3,13 @@
     "AutomaticPluginReloading":true,
     "AutomaticPluginReloadSeconds":5,
     "SaveWorldBeforePluginReload":true,
-    "VerifyHttpsCertificates":false,
+    "VerifyHttpsCertificates":true,
     "MaxRequestThreads":0,
     "FlushLogsImmediately":true,
     "CrashDiagnostics":true,
     "LegacyHttpStatusResult":true,
     "UnloadPluginOnInitFailure":false,
-    "UsePdbCache":false,
+    "UsePdbCache":true,
     "HttpKeepAlive":false
   }
 }
