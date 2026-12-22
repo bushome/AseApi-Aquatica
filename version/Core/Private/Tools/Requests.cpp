@@ -23,6 +23,7 @@
 #include <Poco/Net/HTTPSClientSession.h>
 #include <Poco/Net/HTTPRequest.h>
 #include <Poco/Net/HTTPResponse.h>
+#include <Poco/Net/NetException.h>
 #include <Poco/StreamCopier.h>
 #include <Poco/Path.h>
 #include <Poco/URI.h>
@@ -139,7 +140,8 @@ namespace API
 		void LoadSystemRootCertificates(SSL_CTX* ssl_context)
 		{
 			X509_STORE* store = SSL_CTX_get_cert_store(ssl_context);
-			HCERTSTORE system_store = CertOpenSystemStoreW(0, L"ROOT");
+			const auto close_store = [](void* handle) { CertCloseStore(handle, 0); };
+			const std::unique_ptr<void, decltype(close_store)> system_store(CertOpenSystemStoreW(0, L"ROOT"), close_store);
 			if (store == nullptr || system_store == nullptr)
 			{
 				Log::GetLog()->error("Failed to open the system certificate store");
@@ -148,22 +150,16 @@ namespace API
 
 			int count = 0;
 			PCCERT_CONTEXT cert_context = nullptr;
-			while ((cert_context = CertEnumCertificatesInStore(system_store, cert_context)) != nullptr)
+			while ((cert_context = CertEnumCertificatesInStore(system_store.get(), cert_context)) != nullptr)
 			{
 				const unsigned char* data = cert_context->pbCertEncoded;
-				X509* certificate = d2i_X509(nullptr, &data, static_cast<long>(cert_context->cbCertEncoded));
-				if (certificate != nullptr)
+				const std::unique_ptr<X509, decltype(&X509_free)> certificate(
+					d2i_X509(nullptr, &data, static_cast<long>(cert_context->cbCertEncoded)), &X509_free);
+				if (certificate != nullptr && X509_STORE_add_cert(store, certificate.get()) == 1)
 				{
-					if (X509_STORE_add_cert(store, certificate) == 1)
-					{
-						++count;
-					}
-
-					X509_free(certificate);
+					++count;
 				}
 			}
-
-			CertCloseStore(system_store, 0);
 
 			Log::GetLog()->info("Loaded {} root certificates for HTTPS verification", count);
 		}
@@ -472,6 +468,13 @@ namespace API
 			std::ostringstream oss;
 			Poco::StreamCopier::copyStream(rs, oss);
 			result = oss.str();
+
+			// The stream swallows a connection that drops or times out part-way and just ends early
+			if (const Poco::Exception* error = session->networkException())
+				error->rethrow();
+			if (rs.bad() || (status != Poco::Net::HTTPResponse::HTTP_NO_CONTENT && response.hasContentLength()
+				&& result.size() != static_cast<std::uint64_t>(response.getContentLength64())))
+				throw Poco::Net::MessageException("the connection closed before the whole response arrived");
 		}
 		else
 		{
@@ -564,7 +567,7 @@ namespace API
 			break;
 		}
 
-		const bool success = (int)response.getStatus() >= 200
+		const bool success = completed && (int)response.getStatus() >= 200
 			&& (int)response.getStatus() < 300;
 
 		if (keep_alive_ && completed && session != nullptr)
