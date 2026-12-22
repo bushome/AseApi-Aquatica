@@ -32,4 +32,9 @@ On 22 December 2026 the API's request code was compiled on Linux with the same l
 
 All 243 checks passed in each combination; the previous code failed the same 50 in each, all of them cut-off responses. For the keep-alive runs the class names in the retry check were adapted to the Linux compiler.
 
-Both lines build with Visual Studio 2026. Not run on a game server yet.
+Both lines were built with Visual Studio 2026 and booted on their ASE test servers the same day, with the usual plugins:
+
+- Aquatica (server v361.7): all 25 plugins loaded, the API log had no lines that the previous build's log didn't, and with `VerifyHttpsCertificates` on it loaded 42 root certificates.
+- Pre-Aquatica (server v358.24): 26 plugins loaded, with the same messages at plugin load as on 16 December apart from newer ArkShop and ArkShopUI versions. StructuresLimit and LogoutVaults didn't start because their config files were missing, as before.
+
+Not run: a plugin's HTTP request on a game server with this build, and cut-off responses in game.
