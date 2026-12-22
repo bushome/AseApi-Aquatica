@@ -28,4 +28,4 @@ A synthetic test plugin was tried on 15 December 2026 and removed again. It inst
 
 ## Testing
 
-The reverted build boots with the full plugin set on the ASE test server (15 December 2026). Pending: a retest by the reporter with the plugin that froze. See [TESTING.md](../../TESTING.md).
+The reverted build boots with the full plugin set on the ASE test server (15 December 2026). The reporter's own plugin hasn't been retested, so the fix isn't confirmed by a run that froze before. It rests on the design: no other thread is suspended any more, as in upstream AseApi.

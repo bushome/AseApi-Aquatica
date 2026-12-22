@@ -33,6 +33,7 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 - Header fixes from a check against the Aquatica server's PDB. [Details](docs/changes/aquatica-headers.md)
 - `TIndirectArray`, `FCrc::MemCrc32` and `FString::Format` header fixes. [Details](docs/changes/header-safety-fixes.md)
 - Installing a hook no longer suspends other server threads, which could freeze the server alongside a plugin that suspends threads itself (a profiler, for example). [Details](docs/changes/hook-installation.md)
+- An HTTP response that is cut off counts as failed. Before, the plugin was told it succeeded, with missing data. [Details](docs/changes/http-cut-off-responses.md)
 
 ### Plugin compatibility
 
