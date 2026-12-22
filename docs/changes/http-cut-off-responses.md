@@ -37,4 +37,6 @@ Both lines were built with Visual Studio 2026 and booted on their ASE test serve
 - Aquatica (server v361.7): all 25 plugins loaded, the API log had no lines that the previous build's log didn't, and with `VerifyHttpsCertificates` on it loaded 42 root certificates.
 - Pre-Aquatica (server v358.24): 26 plugins loaded, with the same messages at plugin load as on 16 December apart from newer ArkShop and ArkShopUI versions. StructuresLimit and LogoutVaults didn't start because their config files were missing, as before.
 
-Not run: a plugin's HTTP request on a game server with this build, and cut-off responses in game.
+A plugin's HTTPS requests were also checked on the Aquatica test server: PlayerLogin's "Joined" and "Left" messages for one player both arrived in Discord, and the log had no failed requests.
+
+Not run: a plugin's HTTP request on a pre-Aquatica server with this build, and cut-off responses in game.
