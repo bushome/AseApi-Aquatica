@@ -21,7 +21,7 @@ The API version stays 3.56, so plugins' `MinApiVersion` checks work as before.
 
 ## How to verify it yourself
 
-Run on a test server, never live. Our runs used the ASE dedicated server (Aquatica, `version.txt` 358.24; the pre-Aquatica checks on Steam build 13834083) with AseApi 3.56; the steps hold on any build where the functions involved are unchanged.
+Run on a test server, never live. Our runs used the ASE dedicated server (Aquatica, v361.7; the pre-Aquatica checks on Steam build 13834083) with AseApi 3.56; the steps hold on any build where the functions involved are unchanged.
 
 1. OpenSSL: `Select-String -Path version.dll -Pattern 'OpenSSL 4' -SimpleMatch` finds the version string; `OpenSSL 1.1.1` doesn't.
 2. HTTPS: with `"VerifyHttpsCertificates": true`, the startup log reports the root certificates it loaded, and plugin webhooks post without certificate errors.

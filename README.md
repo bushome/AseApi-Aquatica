@@ -8,7 +8,7 @@ This is an independently maintained fork of [ArkServerApi/AseApi](https://github
 
 | ASE dedicated server build | Repository |
 |---|---|
-| Aquatica (current Steam build, `version.txt` 358.24) | this one |
+| Aquatica (current Steam build, v361.7) | this one |
 | Pre-Aquatica (Steam `preaquatica` branch) | [bushome/AseApi](https://github.com/bushome/AseApi) |
 
 The two lines share the runtime and non-game headers; game declarations are checked against each build's own PDB. On a build it doesn't target, a function missing from the server is logged and its hook is not installed, so features that rely on it will not work there.

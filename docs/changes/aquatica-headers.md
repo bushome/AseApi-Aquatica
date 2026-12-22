@@ -2,7 +2,7 @@
 
 **Category:** game compatibility and headers · **Affects:** plugins that use these declarations
 
-The headers were checked against the Aquatica dedicated server's PDB (the server build linked on 18 December 2025, `version.txt` 358.24) on top of the [runtime and declaration fixes](plugin-runtime-fixes.md):
+The headers were checked against the Aquatica dedicated server's PDB (the server build linked on 18 December 2025) on top of the [runtime and declaration fixes](plugin-runtime-fixes.md):
 
 - `AWorldSettings.StructureIDMap` key; `SequenceToPlay_DEPRECATED` returns the pointer.
 - `EquipmentTypeDefinitions` has 12 elements.
@@ -18,7 +18,7 @@ Plugins that use these declarations should be rebuilt against these headers.
 
 ## How to verify it yourself
 
-1. Start an Aquatica server (`version.txt` 358.24) with this API. The API reads the server's PDB at startup and logs any function it can't find; with these headers, none of the declarations listed above is reported missing.
+1. Start an Aquatica server (v361.7) with this API. The API reads the server's PDB at startup and logs any function it can't find; with these headers, none of the declarations listed above is reported missing.
 2. Rebuild a plugin that uses one of them against these headers; code that uses an old form kept as deprecated still compiles and is reported once at run time.
 
 ## Testing

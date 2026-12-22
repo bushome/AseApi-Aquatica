@@ -15,7 +15,7 @@ How the changes in this fork were tested, on what, and what was not covered. Upd
 
 | | Test server | Live maps |
 |---|---|---|
-| Game | ARK: Survival Evolved dedicated server, **Aquatica** build (`version.txt` 358.24) | Same |
+| Game | ARK: Survival Evolved dedicated server, **Aquatica** build (v361.7) | Same |
 | API | This fork's build with the async console log, released as `v3.56-bb.2` | Built from this fork on 30 November 2026. Same code as `v3.56-bb.1` apart from the startup label: the runtime and declaration fixes, the Aquatica header fixes, OpenSSL 4.1.0, POCO 1.15.4, Detours from vcpkg, nlohmann/json 3.12.0 |
 | Databases | MariaDB 12.3 for Permissions, ArkShop and other plugins' data, shared across the cluster; Permissions is also tested on SQLite | MariaDB 12.3 |
 | VC Redist | v14.52.37029.0 | Same |
