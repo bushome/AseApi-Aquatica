@@ -6,12 +6,14 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <wrl/client.h>
 
 #include "json.hpp"
 
 #include <API/Fields.h>
 
 #include "../Offsets.h"
+#include "../ScopedHandle.h"
 
 namespace API
 {
@@ -28,12 +30,25 @@ namespace API
 		          std::unordered_map<std::string, BitField>* bitfields_dump);
 
 	private:
-		static void LoadDataFromPdb(const std::wstring& /*path*/, IDiaDataSource** /*dia_source*/, IDiaSession**
-		                            /*session*/, IDiaSymbol** /*symbol*/);
+		// An open PDB. Members are destroyed in reverse order: the DIA objects go before the DLL their code is in.
+		// Assignment would release them in declaration order, so it is deleted
+		struct PdbSession
+		{
+			PdbSession() = default;
+			PdbSession(PdbSession&&) = default;
+			PdbSession& operator=(PdbSession&&) = delete;
+
+			UniqueModule dia_module;
+			Microsoft::WRL::ComPtr<IDiaDataSource> source;
+			Microsoft::WRL::ComPtr<IDiaSession> session;
+			Microsoft::WRL::ComPtr<IDiaSymbol> global_scope;
+		};
+
+		static PdbSession LoadDataFromPdb(const std::wstring& /*path*/);
 
 		void DumpStructs(IDiaSymbol* /*g_symbol*/);
 		void DumpFunctions(IDiaSymbol* /*g_symbol*/);
-		void DumpOverloads();
+		void DumpOverloads(IDiaSession* /*session*/);
 		void DumpGlobalVariables(IDiaSymbol* /*g_symbol*/);
 		void DumpType(IDiaSymbol* /*symbol*/, const std::string& /*structure*/, int /*indent*/) const;
 		void DumpData(IDiaSymbol* /*symbol*/, const std::string& /*structure*/) const;
@@ -46,14 +61,11 @@ namespace API
 		static bool GetPdbIdentity(IDiaSymbol* /*g_symbol*/, const std::wstring& /*path*/, std::string* /*identity*/);
 		bool LoadCache(const std::wstring& /*path*/, const std::string& /*identity*/);
 		void SaveCache(const std::wstring& /*path*/, const std::string& /*identity*/) const;
-		static void Cleanup(IDiaSymbol* /*symbol*/, IDiaSession* /*session*/, IDiaDataSource* /*source*/);
 
 		NameTable<intptr_t>* offsets_dump_{nullptr};
 		NameTable<BitField>* bitfields_dump_{nullptr};
 
 		std::unordered_set<uint32_t> visited_;
-
-		IDiaSession* session_{nullptr};
 
 		// first address per function key, and all addresses of overloaded names
 		std::unordered_map<size_t, std::pair<DWORD, DWORD>> functions_;

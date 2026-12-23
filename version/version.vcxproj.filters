@@ -148,6 +148,9 @@
     <ClInclude Include="Core\Private\Hooks.h">
       <Filter>Core\Private</Filter>
     </ClInclude>
+    <ClInclude Include="Core\Private\ScopedHandle.h">
+      <Filter>Core\Private</Filter>
+    </ClInclude>
     <ClInclude Include="Core\Private\Offsets.h">
       <Filter>Core\Private</Filter>
     </ClInclude>

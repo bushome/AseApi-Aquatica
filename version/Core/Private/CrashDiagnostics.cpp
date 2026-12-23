@@ -12,6 +12,7 @@
 #include <Tools.h>
 
 #include "Helpers.h"
+#include "ScopedHandle.h"
 
 namespace API::CrashDiagnostics
 {
@@ -284,6 +285,9 @@ namespace API::CrashDiagnostics
 		if (output_file.load(std::memory_order_relaxed) != INVALID_HANDLE_VALUE)
 			return;
 
+		// Declared outside the try block, so output_file is reset before the handle closes
+		UniqueHandle file;
+
 		try
 		{
 			if (!GetSettingBool(ReadSettings(), "CrashDiagnostics", true))
@@ -297,27 +301,28 @@ namespace API::CrashDiagnostics
 
 			const auto path = std::filesystem::path(Tools::GetCurrentDir()) / "logs" / "AseApiCrashContext.log";
 			std::filesystem::create_directories(path.parent_path());
-			const HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-			                                nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-			if (file == INVALID_HANDLE_VALUE)
+			file = OwnHandle(CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+			                             nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+			if (!file)
 			{
 				Log::GetLog()->warn("Crash diagnostics unavailable: could not open logs/AseApiCrashContext.log");
 				return;
 			}
 
-			output_file.store(file);
+			output_file.store(file.get());
 			if (ArkApi::GetHooks().SetHook("Global.ReportCrash", &Hook_ReportCrash, &ReportCrash_original))
+			{
+				// Stays open until the process ends: a crash can happen at any point, shutdown included
+				file.release();
 				return;
+			}
 
 			output_file.store(INVALID_HANDLE_VALUE);
-			CloseHandle(file);
 			Log::GetLog()->warn("Crash diagnostics unavailable: could not install ReportCrash hook");
 		}
 		catch (...)
 		{
-			const HANDLE file = output_file.exchange(INVALID_HANDLE_VALUE);
-			if (file != INVALID_HANDLE_VALUE)
-				CloseHandle(file);
+			output_file.store(INVALID_HANDLE_VALUE);
 		}
 	}
 

@@ -13,6 +13,7 @@
 #include "../Helpers.h"
 #include "../Hooks.h"
 #include "../IBaseApi.h"
+#include "../ScopedHandle.h"
 
 namespace API
 {
@@ -278,6 +279,9 @@ namespace API
 		                                       plugin_info["Description"], plugin_info["Version"],
 		                                       plugin_info["MinApiVersion"],
 		                                       plugin_info["Dependencies"], plugin_info["PreventUnloading"]);
+
+		// The DLL is only released through UnloadPlugin, so adding it to the list must not fail once it is loaded
+		loaded_plugins_.reserve(loaded_plugins_.size() + 1);
 
 		HINSTANCE h_module;
 		{
@@ -731,14 +735,11 @@ namespace API
 				continue;
 			}
 
-			const HANDLE file = CreateFileW(fs::path(new_plugin_file_path).c_str(), GENERIC_READ, 0, nullptr,
-			                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-			if (file == INVALID_HANDLE_VALUE)
+			if (!OwnHandle(CreateFileW(fs::path(new_plugin_file_path).c_str(), GENERIC_READ, 0, nullptr,
+			                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)))
 			{
 				continue;
 			}
-
-			CloseHandle(file);
 
 			reload_candidates_.erase(filename);
 

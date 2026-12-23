@@ -8,6 +8,7 @@
 #include "Core/Public/Logger/Logger.h"
 #include "Core/Public/Tools.h"
 #include "Core/Private/Helpers.h"
+#include "Core/Private/ScopedHandle.h"
 
 #pragma comment(lib, "Crypt32.lib")
 #pragma comment(lib, "Iphlpapi.lib")
@@ -24,36 +25,21 @@ LPCSTR import_names[] = {
 
 DWORD GetParentProcessId()
 {
-	const DWORD InvalidParentProcessId = 0;
+	const API::UniqueHandle snapshot = API::OwnHandle(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
+	if (!snapshot)
+		return 0;
 
-	HANDLE Snapshot = 0;
-	PROCESSENTRY32 ProcessEntry;
-	DWORD PID = GetCurrentProcessId();
+	const DWORD process_id = GetCurrentProcessId();
+	PROCESSENTRY32 entry{};
+	entry.dwSize = sizeof(entry);
 
-	Snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-	if (Snapshot == INVALID_HANDLE_VALUE)
-		return InvalidParentProcessId;
-
-	ZeroMemory(&ProcessEntry, sizeof(ProcessEntry));
-	ProcessEntry.dwSize = sizeof(ProcessEntry);
-
-	DWORD ParentProcessId = InvalidParentProcessId;
-
-	if (Process32First(Snapshot, &ProcessEntry))
+	for (BOOL found = Process32First(snapshot.get(), &entry); found; found = Process32Next(snapshot.get(), &entry))
 	{
-		do
-		{
-			if (ProcessEntry.th32ProcessID == PID)
-			{
-				ParentProcessId = ProcessEntry.th32ParentProcessID;
-				break;
-			}
-		} while (Process32Next(Snapshot, &ProcessEntry));
+		if (entry.th32ProcessID == process_id)
+			return entry.th32ParentProcessID;
 	}
 
-	CloseHandle(Snapshot);
-
-	return ParentProcessId;
+	return 0;
 }
 
 bool AttachToParent()

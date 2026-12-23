@@ -2,6 +2,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <optional>
 
 #include <Logger/Logger.h>
 #include <Tools.h>
@@ -11,39 +13,18 @@
 
 namespace API
 {
-	template <typename T>
-	class ScopedDiaType
-	{
-	public:
-		ScopedDiaType() : _sym(nullptr)
-		{
-		}
-
-		ScopedDiaType(T* sym) : _sym(sym)
-		{
-		}
-
-		~ScopedDiaType()
-		{
-			if (_sym != nullptr)
-				_sym->Release();
-		}
-
-		T** ref() { return &_sym; }
-		T** operator&() { return ref(); }
-		T* operator->() { return _sym; }
-		operator T*() { return _sym; }
-		void Attach(T* sym) { _sym = sym; }
-
-	private:
-		T* _sym;
-	};
-
-	template <typename T>
-	using CComPtr = ScopedDiaType<T>;
+	using Microsoft::WRL::ComPtr;
 
 	namespace
 	{
+		struct BstrFreer
+		{
+			using pointer = BSTR;
+			void operator()(BSTR str) const noexcept { SysFreeString(str); }
+		};
+
+		using UniqueBstr = std::unique_ptr<OLECHAR, BstrFreer>;
+
 		// bump whenever the dump logic or the file layout changes
 		constexpr uint32_t cache_version = 1;
 		constexpr char cache_magic[8] = {'A', 'P', 'I', 'P', 'D', 'B', 'C', '1'};
@@ -202,13 +183,11 @@ namespace API
 		if (!f.good())
 			throw std::runtime_error("Failed to open pdb file");
 
-		IDiaDataSource* data_source;
-		IDiaSession* dia_session;
-		IDiaSymbol* symbol;
+		std::optional<PdbSession> pdb;
 
 		try
 		{
-			LoadDataFromPdb(path, &data_source, &dia_session, &symbol);
+			pdb.emplace(LoadDataFromPdb(path));
 		}
 		catch (const std::runtime_error&)
 		{
@@ -216,11 +195,11 @@ namespace API
 			throw;
 		}
 
+		IDiaSymbol* const symbol = pdb->global_scope.Get();
+
 		std::string identity;
 		if (use_cache && GetPdbIdentity(symbol, path, &identity) && LoadCache(path, identity))
 		{
-			Cleanup(symbol, dia_session, data_source);
-
 			Log::GetLog()->info("Successfully read information from the PDB cache\n");
 			return;
 		}
@@ -229,14 +208,14 @@ namespace API
 		DumpStructs(symbol);
 
 		Log::GetLog()->info("Dumping functions..");
-		session_ = dia_session;
 		DumpFunctions(symbol);
-		DumpOverloads();
+		DumpOverloads(pdb->session.Get());
 
 		Log::GetLog()->info("Dumping globals..");
 		DumpGlobalVariables(symbol);
 
-		Cleanup(symbol, dia_session, data_source);
+		// the names are copied, the PDB isn't needed any more
+		pdb.reset();
 
 		if (!identity.empty())
 			SaveCache(path, identity);
@@ -348,118 +327,107 @@ namespace API
 		}
 	}
 
-	void PdbReader::LoadDataFromPdb(const std::wstring& path, IDiaDataSource** dia_source, IDiaSession** session,
-	                                IDiaSymbol** symbol)
+	PdbReader::PdbSession PdbReader::LoadDataFromPdb(const std::wstring& path)
 	{
-		const std::string current_dir = Tools::GetCurrentDir();
+		PdbSession pdb;
 
-		const std::string lib_path = current_dir + "\\msdia140.dll";
-		const HMODULE h_module = LoadLibraryA(lib_path.c_str());
-		if (h_module == nullptr)
+		const std::string lib_path = Tools::GetCurrentDir() + "\\msdia140.dll";
+		pdb.dia_module.reset(LoadLibraryA(lib_path.c_str()));
+		if (!pdb.dia_module)
 		{
 			throw std::runtime_error("Failed to load msdia140.dll. Error code - " + std::to_string(GetLastError()));
 		}
 
 		const auto dll_get_class_object = reinterpret_cast<HRESULT(WINAPI*)(REFCLSID, REFIID, LPVOID)>(GetProcAddress(
-			h_module, "DllGetClassObject"));
+			pdb.dia_module.get(), "DllGetClassObject"));
 		if (dll_get_class_object == nullptr)
 		{
 			throw std::runtime_error("Can't find DllGetClassObject. Error code - " + std::to_string(GetLastError()));
 		}
 
-		IClassFactory* class_factory;
-		HRESULT hr = dll_get_class_object(__uuidof(DiaSource), IID_IClassFactory, &class_factory);
+		ComPtr<IClassFactory> class_factory;
+		HRESULT hr = dll_get_class_object(__uuidof(DiaSource), IID_PPV_ARGS(&class_factory));
 		if (FAILED(hr))
 		{
-			throw std::runtime_error("DllGetClassObject has failed. Error code - " + std::to_string(GetLastError()));
+			throw std::runtime_error("DllGetClassObject has failed. HRESULT - " + std::to_string(hr));
 		}
 
-		hr = class_factory->CreateInstance(nullptr, __uuidof(IDiaDataSource), reinterpret_cast<void**>(dia_source));
+		hr = class_factory->CreateInstance(nullptr, IID_PPV_ARGS(&pdb.source));
 		if (FAILED(hr))
 		{
-			class_factory->Release();
-			throw std::runtime_error("CreateInstance has failed. Error code - " + std::to_string(GetLastError()));
+			throw std::runtime_error("CreateInstance has failed. HRESULT - " + std::to_string(hr));
 		}
 
-		hr = (*dia_source)->loadDataFromPdb(path.c_str());
+		hr = pdb.source->loadDataFromPdb(path.c_str());
 		if (FAILED(hr))
 		{
-			class_factory->Release();
 			throw std::runtime_error("loadDataFromPdb has failed. HRESULT - " + std::to_string(hr));
 		}
 
 		// Open a session for querying symbols
 
-		hr = (*dia_source)->openSession(session);
+		hr = pdb.source->openSession(&pdb.session);
 		if (FAILED(hr))
 		{
-			class_factory->Release();
 			throw std::runtime_error("openSession has failed. HRESULT - " + std::to_string(hr));
 		}
 
 		// Retrieve a reference to the global scope
 
-		hr = (*session)->get_globalScope(symbol);
+		hr = pdb.session->get_globalScope(&pdb.global_scope);
 		if (hr != S_OK)
 		{
-			class_factory->Release();
 			throw std::runtime_error("get_globalScope has failed. HRESULT - " + std::to_string(hr));
 		}
 
-		class_factory->Release();
+		return pdb;
 	}
 
 	void PdbReader::DumpStructs(IDiaSymbol* g_symbol)
 	{
-		IDiaSymbol* symbol = nullptr;
-
-		CComPtr<IDiaEnumSymbols> enum_symbols;
+		ComPtr<IDiaEnumSymbols> enum_symbols;
 		if (FAILED(g_symbol->findChildren(SymTagUDT, nullptr, nsNone, &enum_symbols)))
 			throw std::runtime_error("Failed to find symbols");
 
 		ULONG celt = 0;
-		while (SUCCEEDED(enum_symbols->Next(1, &symbol, &celt)) && celt == 1)
+		ComPtr<IDiaSymbol> sym;
+		while (SUCCEEDED(enum_symbols->Next(1, &sym, &celt)) && celt == 1)
 		{
-			CComPtr<IDiaSymbol> sym(symbol);
-
-			const uint32_t sym_id = GetSymbolId(symbol);
+			const uint32_t sym_id = GetSymbolId(sym.Get());
 			if (visited_.find(sym_id) != visited_.end())
 				continue;
 
 			visited_.insert(sym_id);
 
-			std::string str_name = GetSymbolNameString(sym);
+			std::string str_name = GetSymbolNameString(sym.Get());
 			if (str_name.empty())
 				continue;
 
-			DumpType(sym, str_name, 0);
+			DumpType(sym.Get(), str_name, 0);
 		}
 	}
 
 	void PdbReader::DumpFunctions(IDiaSymbol* g_symbol)
 	{
-		IDiaSymbol* symbol;
-
-		CComPtr<IDiaEnumSymbols> enum_symbols;
+		ComPtr<IDiaEnumSymbols> enum_symbols;
 		if (FAILED(g_symbol->findChildren(SymTagFunction, nullptr, nsNone, &enum_symbols)))
 			throw std::runtime_error("Failed to find symbols");
 
 		ULONG celt = 0;
-		while (SUCCEEDED(enum_symbols->Next(1, &symbol, &celt)) && celt == 1)
+		ComPtr<IDiaSymbol> sym;
+		while (SUCCEEDED(enum_symbols->Next(1, &sym, &celt)) && celt == 1)
 		{
-			CComPtr<IDiaSymbol> sym(symbol);
-
 			DWORD sym_tag_type;
 			if (sym->get_symTag(&sym_tag_type) != S_OK)
 				continue;
 
-			const uint32_t sym_id = GetSymbolId(sym);
+			const uint32_t sym_id = GetSymbolId(sym.Get());
 			if (visited_.find(sym_id) != visited_.end())
 				continue;
 
 			visited_.insert(sym_id);
 
-			std::string str_name = GetSymbolNameString(sym);
+			std::string str_name = GetSymbolNameString(sym.Get());
 			if (str_name.empty())
 				continue;
 
@@ -490,7 +458,7 @@ namespace API
 		}
 	}
 
-	void PdbReader::DumpOverloads()
+	void PdbReader::DumpOverloads(IDiaSession* session)
 	{
 		// the plain name keeps the last overload, each overload also gets "Name(Args)" with its own address
 		size_t added = 0;
@@ -502,15 +470,15 @@ namespace API
 
 			for (const DWORD id : ids)
 			{
-				CComPtr<IDiaSymbol> sym;
-				if (session_->symbolById(id, &sym) != S_OK || sym == nullptr)
+				ComPtr<IDiaSymbol> sym;
+				if (session->symbolById(id, &sym) != S_OK || sym == nullptr)
 					continue;
 
 				DWORD offset;
 				if (sym->get_relativeVirtualAddress(&offset) != S_OK || !addresses.insert(offset).second)
 					continue;
 
-				keys.emplace_back(Offsets::NormalizeName(name + GetSignature(sym)), offset);
+				keys.emplace_back(Offsets::NormalizeName(name + GetSignature(sym.Get())), offset);
 			}
 
 			// same signature at different addresses: number them in pdb order
@@ -537,24 +505,21 @@ namespace API
 
 	void PdbReader::DumpGlobalVariables(IDiaSymbol* g_symbol)
 	{
-		IDiaSymbol* symbol;
-
-		CComPtr<IDiaEnumSymbols> enum_symbols;
+		ComPtr<IDiaEnumSymbols> enum_symbols;
 		if (FAILED(g_symbol->findChildren(SymTagData, nullptr, nsNone, &enum_symbols)))
 			throw std::runtime_error("Failed to find symbols");
 
 		ULONG celt = 0;
-		while (SUCCEEDED(enum_symbols->Next(1, &symbol, &celt)) && celt == 1)
+		ComPtr<IDiaSymbol> sym;
+		while (SUCCEEDED(enum_symbols->Next(1, &sym, &celt)) && celt == 1)
 		{
-			CComPtr<IDiaSymbol> sym(symbol);
-
-			const uint32_t sym_id = GetSymbolId(symbol);
+			const uint32_t sym_id = GetSymbolId(sym.Get());
 			if (visited_.find(sym_id) != visited_.end())
 				continue;
 
 			visited_.insert(sym_id);
 
-			std::string str_name = GetSymbolNameString(sym);
+			std::string str_name = GetSymbolNameString(sym.Get());
 			if (str_name.empty())
 				continue;
 
@@ -573,8 +538,7 @@ namespace API
 
 	void PdbReader::DumpType(IDiaSymbol* symbol, const std::string& structure, int indent) const
 	{
-		CComPtr<IDiaEnumSymbols> enum_children;
-		IDiaSymbol* symbol_child;
+		ComPtr<IDiaEnumSymbols> enum_children;
 		DWORD sym_tag;
 		ULONG celt = 0;
 
@@ -597,11 +561,10 @@ namespace API
 
 			if (SUCCEEDED(symbol->findChildren(SymTagNull, nullptr, nsNone, &enum_children)))
 			{
-				while (SUCCEEDED(enum_children->Next(1, &symbol_child, &celt)) && celt == 1)
+				ComPtr<IDiaSymbol> sym_child;
+				while (SUCCEEDED(enum_children->Next(1, &sym_child, &celt)) && celt == 1)
 				{
-					CComPtr<IDiaSymbol> sym_child(symbol_child);
-
-					DumpType(sym_child, structure, indent + 2);
+					DumpType(sym_child.Get(), structure, indent + 2);
 				}
 			}
 			break;
@@ -619,7 +582,7 @@ namespace API
 		if (loc_type != LocIsThisRel && loc_type != LocIsBitField)
 			return;
 
-		CComPtr<IDiaSymbol> type;
+		ComPtr<IDiaSymbol> type;
 		if (symbol->get_type(&type) != S_OK)
 			return;
 
@@ -660,22 +623,14 @@ namespace API
 
 	std::string PdbReader::GetSymbolNameString(IDiaSymbol* symbol)
 	{
-		BSTR str = nullptr;
+		BSTR raw_name = nullptr;
+		const HRESULT hr = symbol->get_name(&raw_name);
+		const UniqueBstr name(raw_name);
 
-		std::string name;
+		if (hr != S_OK || !name)
+			return {};
 
-		HRESULT hr = symbol->get_name(&str);
-		if (hr != S_OK)
-			return name;
-
-		if (str != nullptr)
-		{
-			name = Tools::Utf8Encode(str);
-		}
-
-		SysFreeString(str);
-
-		return name;
+		return Tools::Utf8Encode(name.get());
 	}
 
 	std::string PdbReader::GetTypeName(IDiaSymbol* type, int depth)
@@ -740,7 +695,7 @@ namespace API
 			}
 		case SymTagPointerType:
 			{
-				CComPtr<IDiaSymbol> inner;
+				ComPtr<IDiaSymbol> inner;
 				type->get_type(&inner);
 
 				BOOL is_reference = FALSE;
@@ -748,7 +703,7 @@ namespace API
 				type->get_reference(&is_reference);
 				type->get_RValueReference(&is_rvalue_reference);
 
-				std::string name = GetTypeName(inner, depth + 1) + (is_rvalue_reference
+				std::string name = GetTypeName(inner.Get(), depth + 1) + (is_rvalue_reference
 					                                                    ? "&&"
 					                                                    : is_reference
 					                                                    ? "&"
@@ -762,20 +717,20 @@ namespace API
 			}
 		case SymTagArrayType:
 			{
-				CComPtr<IDiaSymbol> inner;
+				ComPtr<IDiaSymbol> inner;
 				type->get_type(&inner);
 
 				DWORD count = 0;
 				type->get_count(&count);
 
-				return GetTypeName(inner, depth + 1) + "[" + std::to_string(count) + "]";
+				return GetTypeName(inner.Get(), depth + 1) + "[" + std::to_string(count) + "]";
 			}
 		case SymTagFunctionType:
 			{
-				CComPtr<IDiaSymbol> return_type;
+				ComPtr<IDiaSymbol> return_type;
 				type->get_type(&return_type);
 
-				return GetTypeName(return_type, depth + 1) + GetArguments(type, depth + 1);
+				return GetTypeName(return_type.Get(), depth + 1) + GetArguments(type, depth + 1);
 			}
 		default:
 			return cv + "?";
@@ -786,20 +741,19 @@ namespace API
 	{
 		std::string args;
 
-		CComPtr<IDiaEnumSymbols> enum_args;
+		ComPtr<IDiaEnumSymbols> enum_args;
 		if (SUCCEEDED(function_type->findChildren(SymTagFunctionArgType, nullptr, nsNone, &enum_args)))
 		{
-			IDiaSymbol* arg;
+			ComPtr<IDiaSymbol> arg;
 			ULONG celt = 0;
 			while (SUCCEEDED(enum_args->Next(1, &arg, &celt)) && celt == 1)
 			{
-				CComPtr<IDiaSymbol> sym_arg(arg);
-				CComPtr<IDiaSymbol> arg_type;
-				sym_arg->get_type(&arg_type);
+				ComPtr<IDiaSymbol> arg_type;
+				arg->get_type(&arg_type);
 
 				if (!args.empty())
 					args += ",";
-				args += GetTypeName(arg_type, depth);
+				args += GetTypeName(arg_type.Get(), depth);
 			}
 		}
 
@@ -808,16 +762,16 @@ namespace API
 
 	std::string PdbReader::GetSignature(IDiaSymbol* function)
 	{
-		CComPtr<IDiaSymbol> type;
+		ComPtr<IDiaSymbol> type;
 		if (function->get_type(&type) != S_OK || type == nullptr)
 			return "(?)";
 
-		std::string signature = GetArguments(type, 0);
+		std::string signature = GetArguments(type.Get(), 0);
 
-		CComPtr<IDiaSymbol> this_type;
+		ComPtr<IDiaSymbol> this_type;
 		if (type->get_objectPointerType(&this_type) == S_OK && this_type != nullptr)
 		{
-			CComPtr<IDiaSymbol> object_type;
+			ComPtr<IDiaSymbol> object_type;
 			BOOL is_const = FALSE;
 			if (this_type->get_type(&object_type) == S_OK && object_type != nullptr &&
 				object_type->get_constType(&is_const) == S_OK && is_const)
@@ -833,17 +787,5 @@ namespace API
 		symbol->get_symIndexId(&id);
 
 		return id;
-	}
-
-	void PdbReader::Cleanup(IDiaSymbol* symbol, IDiaSession* session, IDiaDataSource* source)
-	{
-		if (symbol != nullptr)
-			symbol->Release();
-		if (session != nullptr)
-			session->Release();
-		if (source != nullptr)
-			source->Release();
-
-		CoUninitialize();
 	}
 } // namespace API
