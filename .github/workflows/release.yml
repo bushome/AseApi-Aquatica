@@ -108,6 +108,12 @@ jobs:
         id: package
         run: |
           $label = '${{ steps.label.outputs.label }}'
+          if ($label -notmatch '^(\d+)\.(\d+)-(?:bb|pa)\.(\d+)$') { throw "Unexpected fork_build label $label" }
+          $expectedFileVersion = "$($Matches[1]).$($Matches[2]).0.$($Matches[3])"
+          $apiVersion = (Get-Item -LiteralPath "ARK-Server-API/x64/Ark/version.dll").VersionInfo
+          if ($apiVersion.ProductVersion -cne $label -or $apiVersion.FileVersion -cne $expectedFileVersion) {
+            throw "version.dll version mismatch: expected $label / $expectedFileVersion; found $($apiVersion.ProductVersion) / $($apiVersion.FileVersion)"
+          }
           $root = "package"
           $perm = "$root/ArkApi/Plugins/Permissions"
           New-Item -ItemType Directory -Force $perm | Out-Null

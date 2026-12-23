@@ -14,6 +14,7 @@
 - `out_lib/ArkApi.lib` is built from this repository; its exports match the official 3.56 `ArkApi.lib` plus the few functions this API adds (see [Plugins built against this API also load on the official AseApi](official-api-compat.md)).
 - Releases are built by GitHub Actions when a tag is pushed. The zip unpacks into `ShooterGame\Binaries\Win64` and includes `version.dll` with its `.pdb`, `config.json` and the Permissions plugin. `msdia140.dll` is required but not included.
 - The startup log shows the fork build on the line after `ARK: Server Api V3.56`.
+- `version.dll` carries version information (Properties > Details in Explorer), generated at build time from the fork build label. Build `3.56-bb.2` has product version `3.56-bb.2` and file version `3.56.0.2`.
 
 ## Compatibility
 
@@ -26,6 +27,7 @@ Run on a test server, never live. Our runs used the ASE dedicated server (Aquati
 1. OpenSSL: `Select-String -Path version.dll -Pattern 'OpenSSL 4' -SimpleMatch` finds the version string; `OpenSSL 1.1.1` doesn't.
 2. HTTPS: with `"VerifyHttpsCertificates": true`, the startup log reports the root certificates it loaded, and plugin webhooks post without certificate errors.
 3. Startup log: the line after `ARK: Server Api V3.56` shows the fork build.
+4. File version: `(Get-Item version.dll).VersionInfo.ProductVersion` in PowerShell shows the same build label.
 
 ## Testing
 
