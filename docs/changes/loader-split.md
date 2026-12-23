@@ -8,9 +8,9 @@ The whole API was `version.dll`, because that is the file the ASE server loads b
 
 ## Change
 
-- `version.dll` is now a small loader. It starts the API from `ArkApi\AseApi.dll` and passes the API's 88 exports on to it.
+- `version.dll` is now a small loader. It starts the API from `ArkApi\AseApi.dll` and passes the API's exports on to it. Each function is a one-instruction jump, the way Windows' own `kernel32.dll` passes functions on.
 - The API itself is unchanged and now lives in `ArkApi\AseApi.dll`.
-- If `AseApi.dll` is missing or can't be loaded, the server starts without the API and its plugins, and `logs\AseApiLoader.log` says why. That file is only written when something is wrong.
+- If `AseApi.dll` is missing, can't be loaded or doesn't belong to this `version.dll`, the server starts without the API and its plugins, and `logs\AseApiLoader.log` says why. That file is only written when something is wrong.
 - After the plugins have loaded, the API log lists the ones that use the API through `version.dll`. That is for information only: they work as before.
 
 Nothing is downloaded or updated by itself. This is the groundwork for it.
@@ -24,7 +24,8 @@ To go back to an earlier release, put its `version.dll` back. It doesn't use `As
 ## Compatibility
 
 - Existing plugins need no rebuild. They import the API from `version.dll` by name, and all 105 names and ordinals are the same as before.
-- Windows resolves the passed-on exports once, when a plugin loads. Calls then go straight to `AseApi.dll`.
+- The addresses are looked up once, at startup. After that a call through `version.dll` costs one extra jump.
+- Export forwarders, the usual way to do this, don't work here: a plugin protected with Themida looks up its imports itself and takes the forwarder's text for the function. A first version of this change crashed the test server that way.
 - **Plugin authors:** keep linking to `ArkApi.lib`. Such a plugin loads on this API, on earlier releases of it and on the official AseApi. `AseApi.lib` links to `AseApi.dll` directly; a plugin built with it loads only on this API, from the first release with the loader.
 
 ## How to verify it yourself
@@ -39,8 +40,9 @@ The loader was compiled on Linux and run under Wine with a stand-in server, API 
 - Its export table has the same 105 names and ordinals as the previous `version.dll`.
 - A plugin that imports all 88 API exports from `version.dll` reached the right function or table with every one. So did one linked to `AseApi.dll`.
 - The server's own calls to the real `version.dll` functions still worked.
-- With `AseApi.dll` missing, damaged or without its start function, the process started and the log gave the reason.
+- A program that reads the export table itself, like Themida does, reached the right function with all 85. With export forwarders it crashed, as the real plugin did.
+- With `AseApi.dll` missing, damaged, without its start function or without one of the API functions, the process started and the log gave the reason.
 
-Every build also checks that `AseApi.dll` has all the exports `version.dll` passes on.
+Every build also checks that `AseApi.dll` has all the exports `version.dll` passes on, and that the functions are real code.
 
-Not run yet: a Visual Studio build and an ASE server start.
+Not run yet: a Visual Studio build of the current version and an ASE server start with it. The first version, with export forwarders, was run on the ASE test server on 23 December 2026: the API and the unprotected plugins loaded, and CreaturesPlus, which is protected with Themida, crashed the server.

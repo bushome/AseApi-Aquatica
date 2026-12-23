@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <MASM Include="version_asm.asm" />
+    <MASM Include="api_exports.asm" />
   </ItemGroup>
   <ItemGroup>
     <None Include="version.def" />

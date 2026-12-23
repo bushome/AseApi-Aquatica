@@ -1,10 +1,16 @@
-// version.dll: loads ArkApi\AseApi.dll into the server and passes the API's exports on to it (see version.def).
+// version.dll: loads ArkApi\AseApi.dll into the server and passes the API's exports on to it (see version.def and
+// api_exports.asm).
 //
 // The server imports version.dll at process start, so everything here runs inside DllMain, under the Windows loader
 // lock. Keep it small: no network, no threads, no waiting.
 
 #include <Windows.h>
 #include <cstring>
+
+// The API's functions, by export ordinal. Read by api_exports.asm
+constexpr WORD first_api_ordinal = 18;
+constexpr WORD api_export_count = 88;
+extern "C" UINT_PTR apiProcs[api_export_count]{};
 
 namespace
 {
@@ -84,6 +90,33 @@ namespace
 		CloseHandle(file);
 	}
 
+	// Looks up every API function version.dll exports in AseApi.dll. Returns the name of the first one it doesn't have.
+	const char* FindApiFunctions(HMODULE loader, HMODULE api)
+	{
+		const auto* base = reinterpret_cast<const BYTE*>(loader);
+		const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+		const auto& directory = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+		const auto* exports = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(base + directory.VirtualAddress);
+		const auto* names = reinterpret_cast<const DWORD*>(base + exports->AddressOfNames);
+		const auto* indexes = reinterpret_cast<const WORD*>(base + exports->AddressOfNameOrdinals);
+
+		const char* missing = nullptr;
+		for (DWORD i = 0; i < exports->NumberOfNames; ++i)
+		{
+			const DWORD ordinal = exports->Base + indexes[i];
+			if (ordinal < first_api_ordinal || ordinal >= first_api_ordinal + api_export_count)
+				continue;
+
+			const auto* name = reinterpret_cast<const char*>(base + names[i]);
+			const FARPROC function = GetProcAddress(api, name);
+			apiProcs[ordinal - first_api_ordinal] = reinterpret_cast<UINT_PTR>(function);
+			if (function == nullptr && missing == nullptr)
+				missing = name;
+		}
+
+		return missing;
+	}
+
 	void LoadApi(HMODULE loader)
 	{
 		Path dir;
@@ -112,6 +145,15 @@ namespace
 		if (start == nullptr)
 		{
 			ReportFailure(dir, "ArkApi\\AseApi.dll has no AseApiStart, so it isn't a version this loader can start. "
+			                   "The server runs without the API and its plugins", GetLastError());
+			return;
+		}
+
+		// A plugin that calls a missing function would crash the server, so don't start with half an API
+		if (const char* missing = FindApiFunctions(loader, api))
+		{
+			OutputDebugStringA(missing);
+			ReportFailure(dir, "ArkApi\\AseApi.dll doesn't have all functions version.dll passes on, so the two don't belong together. "
 			                   "The server runs without the API and its plugins", GetLastError());
 			return;
 		}

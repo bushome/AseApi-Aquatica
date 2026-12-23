@@ -32,6 +32,7 @@ function Read-Exports([string]$Path) {
     $size = [BitConverter]::ToUInt32($bytes, $pe + 140)
     if ($directory -eq 0) { throw "$Path has no exports." }
     $d = & $offset $directory
+    $base = [BitConverter]::ToUInt32($bytes, $d + 16)
     $count = [BitConverter]::ToUInt32($bytes, $d + 24)
     $functions = & $offset ([BitConverter]::ToUInt32($bytes, $d + 28))
     $names = & $offset ([BitConverter]::ToUInt32($bytes, $d + 32))
@@ -41,7 +42,7 @@ function Read-Exports([string]$Path) {
         $address = [BitConverter]::ToUInt32($bytes, $functions + 4 * [BitConverter]::ToUInt16($bytes, $ordinals + 2 * $i))
         $target = $null
         if ($address -ge $directory -and $address -lt $directory + $size) { $target = & $text (& $offset $address) }
-        [pscustomobject]@{ Name = $name; Target = $target }
+        [pscustomobject]@{ Name = $name; Target = $target; Ordinal = $base + [BitConverter]::ToUInt16($bytes, $ordinals + 2 * $i); Address = $address }
     }
 }
 
@@ -49,8 +50,14 @@ $apiNames = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComp
 foreach ($export in Read-Exports $Api) { [void]$apiNames.Add($export.Name) }
 if (!$apiNames.Contains('AseApiStart')) { throw 'AseApi.dll does not export AseApiStart.' }
 
-$passedOn = @(Read-Exports $Loader | Where-Object { $_.Target })
-if ($passedOn.Count -eq 0) { throw 'version.dll passes no exports on to AseApi.dll.' }
-$bad = @($passedOn | Where-Object { $_.Target -cne "AseApi.$($_.Name)" -or !$apiNames.Contains($_.Name) })
+# Ordinals 1-17 are the real version.dll functions, 18-105 the API (see loader\version.def)
+$passedOn = @(Read-Exports $Loader | Where-Object { $_.Ordinal -ge 18 })
+if ($passedOn.Count -ne 88) { throw "version.dll has $($passedOn.Count) API exports instead of 88." }
+$bad = @($passedOn | Where-Object { !$apiNames.Contains($_.Name) })
 if ($bad.Count -gt 0) { throw "version.dll passes on exports that AseApi.dll doesn't have: $(($bad | ForEach-Object { $_.Name }) -join ', ')" }
+# Plugins with their own import lookup (Themida) can't follow forwarders, so every function has to be real code
+$forwarded = @($passedOn | Where-Object { $_.Target -and !$_.Name.StartsWith('??_7') })
+if ($forwarded.Count -gt 0) { throw "version.dll exports functions as forwarders: $(($forwarded | ForEach-Object { $_.Name }) -join ', ')" }
+$shared = @($passedOn | Group-Object Address | Where-Object { $_.Count -gt 1 })
+if ($shared.Count -gt 0) { throw "Several API exports in version.dll share one address: $(($shared[0].Group | ForEach-Object { $_.Name }) -join ', ')" }
 Write-Output "version.dll passes $($passedOn.Count) exports on to AseApi.dll; all of them exist."
