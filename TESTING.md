@@ -24,7 +24,7 @@ How the changes in this fork were tested, on what, and what was not covered. Upd
 | RAM | DDR4 3200 Samsung M391A4G43AB1-CWE | Same Host |
 | MB | MSI Creator TRX40 (MS-7C59) | Same Host |
 
-The API reads the running server's PDB at every start, so `msdia140.dll` must be present next to `version.dll`. It is kept current from Visual Studio's DIA SDK or https://github.com/bushome/ASEBinaries.
+The API reads the running server's PDB at every start, so `msdia140.dll` must be present next to `version.dll` (in `Win64`, not in `ArkApi`). It is kept current from Visual Studio's DIA SDK or https://github.com/bushome/ASEBinaries.
 
 ### Plugins on the live maps (2 December 2026)
 

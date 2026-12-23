@@ -76,9 +76,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <MASM Include="version_asm.asm" />
-  </ItemGroup>
-  <ItemGroup>
     <ClInclude Include="Core\Private\PDBReader\PDBReader.h">
       <Filter>Core\Private\PDBReader</Filter>
     </ClInclude>
@@ -396,7 +393,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="version.cpp" />
+    <ClCompile Include="AseApi.cpp" />
     <ClCompile Include="Core\Private\PDBReader\PDBReader.cpp">
       <Filter>Core\Private\PDBReader</Filter>
     </ClCompile>
@@ -447,7 +444,6 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="version.def" />
     <None Include="vcpkg.json" />
   </ItemGroup>
 </Project>

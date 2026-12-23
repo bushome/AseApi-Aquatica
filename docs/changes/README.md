@@ -17,6 +17,7 @@ New changes get a page here when they are added.
 
 ## Plugin compatibility
 
+- [The API is a separate DLL, started by a small loader](loader-split.md)
 - [Plugins built against this API also load on the official AseApi](official-api-compat.md) (both lines)
 
 ## Performance

@@ -3,7 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 15
 VisualStudioVersion = 15.0.27130.2020
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "version", "version\version.vcxproj", "{3941E9F8-2E29-4D69-8717-F74562ED5301}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AseApi", "version\AseApi.vcxproj", "{3941E9F8-2E29-4D69-8717-F74562ED5301}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AseApiLoader", "loader\AseApiLoader.vcxproj", "{7D0C1B5E-52A4-4C1C-9B1E-3A6F0E0B8C42}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -12,6 +14,8 @@ Global
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{3941E9F8-2E29-4D69-8717-F74562ED5301}.Ark|x64.ActiveCfg = Ark|x64
 		{3941E9F8-2E29-4D69-8717-F74562ED5301}.Ark|x64.Build.0 = Ark|x64
+		{7D0C1B5E-52A4-4C1C-9B1E-3A6F0E0B8C42}.Ark|x64.ActiveCfg = Ark|x64
+		{7D0C1B5E-52A4-4C1C-9B1E-3A6F0E0B8C42}.Ark|x64.Build.0 = Ark|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

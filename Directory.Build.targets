@@ -1,7 +1,13 @@
 <Project>
-  <!-- Only the API DLL is stamped; the test projects are not. -->
-  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(MSBuildProjectName)' == 'version' and '$(ConfigurationType)' == 'DynamicLibrary'">
-    <ApiVersionSource>$(MSBuildProjectDirectory)\Core\Private\Ark\ArkBaseApi.cpp</ApiVersionSource>
+  <!-- AseApi.dll and its loader (version.dll) are stamped; the test projects are not. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AseApi'">
+    <ApiVersionDescription>AseApi</ApiVersionDescription>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'AseApiLoader'">
+    <ApiVersionDescription>AseApi loader</ApiVersionDescription>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(ApiVersionDescription)' != '' and '$(ConfigurationType)' == 'DynamicLibrary'">
+    <ApiVersionSource>$(MSBuildThisFileDirectory)version\Core\Private\Ark\ArkBaseApi.cpp</ApiVersionSource>
     <ApiVersionScript>$(MSBuildThisFileDirectory)Build\GenerateApiVersion.ps1</ApiVersionScript>
     <ApiVersionResource>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntDir)', 'AseApi.version.rc'))</ApiVersionResource>
   </PropertyGroup>
@@ -9,7 +15,7 @@
     <ResourceCompile Include="$(ApiVersionResource)" />
   </ItemGroup>
   <Target Name="GenerateApiVersionResource" BeforeTargets="BeforeResourceCompile;ResourceCompile" Condition="'$(ApiVersionResource)' != ''">
-    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(ApiVersionScript)&quot; -Source &quot;$(ApiVersionSource)&quot; -Output &quot;$(ApiVersionResource)&quot;" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(ApiVersionScript)&quot; -Source &quot;$(ApiVersionSource)&quot; -Output &quot;$(ApiVersionResource)&quot; -Description &quot;$(ApiVersionDescription)&quot; -FileName &quot;$(TargetFileName)&quot;" />
     <ItemGroup>
       <FileWrites Include="$(ApiVersionResource)" />
     </ItemGroup>

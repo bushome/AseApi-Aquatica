@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Source,
-    [Parameter(Mandatory = $true)][string]$Output
+    [Parameter(Mandatory = $true)][string]$Output,
+    [Parameter(Mandatory = $true)][string]$Description,
+    [Parameter(Mandatory = $true)][string]$FileName
 )
 $ErrorActionPreference = 'Stop'
 $raw = [IO.File]::ReadAllText($Source)
@@ -31,10 +33,10 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "AseApi (ARK: Survival Evolved, $game build)"
+            VALUE "FileDescription", "$Description (ARK: Survival Evolved, $game build)"
             VALUE "FileVersion", "$fileVersion"
-            VALUE "InternalName", "AseApi"
-            VALUE "OriginalFilename", "version.dll"
+            VALUE "InternalName", "$Description"
+            VALUE "OriginalFilename", "$FileName"
             VALUE "ProductName", "AseApi - independently maintained fork"
             VALUE "ProductVersion", "$label"
         END

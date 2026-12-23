@@ -25,6 +25,12 @@ namespace API
 
 	HMODULE GetModuleFromAddress(const void* address);
 	std::string GetModuleName(HMODULE module);
+
+	/**
+	 * \brief Whether a loaded DLL gets API functions from version.dll. The real version.dll functions don't count:
+	 * their names are plain C names, the API's are decorated C++ names.
+	 */
+	bool ImportsApiFromVersionDll(HMODULE module) noexcept;
 	bool IsModuleOnStack(HMODULE module);
 	bool HasForeignModuleFrames(HMODULE module, bool only_engine_threads);
 } // namespace API

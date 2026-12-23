@@ -194,7 +194,7 @@ namespace API
 		const char* who = caller == nullptr
 			                  ? "An unknown module"
 			                  : caller == GetApiModule()
-			                  ? "ArkApi (version.dll)"
+			                  ? "ArkApi (AseApi.dll)"
 			                  : "The game executable";
 
 		Log::GetLog()->warn("[ArkApi] {} uses '{}', which is deprecated or missing in this game build", who, api_name);

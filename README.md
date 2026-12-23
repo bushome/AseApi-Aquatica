@@ -37,6 +37,7 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 
 ### Plugin compatibility
 
+- `version.dll` is now a small loader, and the API is `ArkApi\AseApi.dll`. Existing plugins need no rebuild; both files are needed. [Details](docs/changes/loader-split.md)
 - Plugins built against these headers also load on the official AseApi; existing plugins are unaffected. [Details](docs/changes/official-api-compat.md)
 
 ### Performance
@@ -58,7 +59,7 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 
 ## Install
 
-Releases unzip into `ShooterGame\Binaries\Win64`: `version.dll` (with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Keep your own config files. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or [bushome/ASEBinaries](https://github.com/bushome/ASEBinaries). The Visual C++ runtime in `Win64` must be current too; see [the requirement above](#requirement-a-current-visual-c-runtime).
+Releases unzip into `ShooterGame\Binaries\Win64`: `version.dll`, `ArkApi\AseApi.dll` (each with its `.pdb`), `config.json`, and `ArkApi\Plugins\Permissions`. Both DLLs are needed: `version.dll` is the loader, `AseApi.dll` the API. Keep your own config files. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself, from Visual Studio's DIA SDK or [bushome/ASEBinaries](https://github.com/bushome/ASEBinaries). The Visual C++ runtime in `Win64` must be current too; see [the requirement above](#requirement-a-current-visual-c-runtime).
 
 ## Testing
 
@@ -66,7 +67,7 @@ How this fork is tested: the test procedure, the game and API builds, every plug
 
 ## Building
 
-Visual Studio 2026 (v145 toolset), configuration `Ark|x64`, with vcpkg in manifest mode. OpenSSL 4.1.1 comes from the overlay port in `version/vcpkg_overlay_ports/openssl`.
+Visual Studio 2026 (v145 toolset), configuration `Ark|x64`, with vcpkg in manifest mode. OpenSSL 4.1.1 comes from the overlay port in `version/vcpkg_overlay_ports/openssl`. `version.sln` builds the API (`version/AseApi.vcxproj`) and then the loader (`loader/AseApiLoader.vcxproj`).
 
 ## AI assistance
 

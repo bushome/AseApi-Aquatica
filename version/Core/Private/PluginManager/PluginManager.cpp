@@ -225,6 +225,21 @@ namespace API
 			save_world_before_reload_ = GetSettingBool(settings, "SaveWorldBeforePluginReload", true);
 		}
 
+		std::string version_dll_plugins;
+		for (const auto& plugin : loaded_plugins_)
+		{
+			if (!ImportsApiFromVersionDll(plugin->h_module))
+				continue;
+
+			if (!version_dll_plugins.empty())
+				version_dll_plugins += ", ";
+			version_dll_plugins += plugin->name;
+		}
+		if (!version_dll_plugins.empty())
+		{
+			Log::GetLog()->info("Plugins that use the API through version.dll: {}", version_dll_plugins);
+		}
+
 		Log::GetLog()->info("Loaded all plugins\n");
 	}
 

@@ -192,6 +192,38 @@ namespace API
 		return module;
 	}
 
+	bool ImportsApiFromVersionDll(HMODULE module) noexcept
+	{
+		const auto* base = reinterpret_cast<const BYTE*>(module);
+		if (base == nullptr)
+			return false;
+
+		const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+		const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+		const auto& directory = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+		if (directory.VirtualAddress == 0)
+			return false;
+
+		for (auto* import = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + directory.VirtualAddress);
+		     import->Name != 0; ++import)
+		{
+			// Without this table the names were overwritten with addresses when the DLL was loaded
+			if (_stricmp(reinterpret_cast<const char*>(base + import->Name), "version.dll") != 0
+				|| import->OriginalFirstThunk == 0)
+				continue;
+
+			for (auto* thunk = reinterpret_cast<const IMAGE_THUNK_DATA*>(base + import->OriginalFirstThunk);
+			     thunk->u1.AddressOfData != 0; ++thunk)
+			{
+				if (!IMAGE_SNAP_BY_ORDINAL(thunk->u1.Ordinal)
+					&& reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + thunk->u1.AddressOfData)->Name[0] == '?')
+					return true;
+			}
+		}
+
+		return false;
+	}
+
 	std::string GetModuleName(HMODULE module)
 	{
 		if (module == nullptr)

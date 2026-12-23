@@ -13,16 +13,6 @@
 #pragma comment(lib, "Crypt32.lib")
 #pragma comment(lib, "Iphlpapi.lib")
 
-HINSTANCE m_hinst_dll = nullptr;
-extern "C" UINT_PTR mProcs[17]{ 0 };
-
-LPCSTR import_names[] = {
-	"GetFileVersionInfoA", "GetFileVersionInfoByHandle", "GetFileVersionInfoExA", "GetFileVersionInfoExW",
-	"GetFileVersionInfoSizeA", "GetFileVersionInfoSizeExA", "GetFileVersionInfoSizeExW", "GetFileVersionInfoSizeW",
-	"GetFileVersionInfoW", "VerFindFileA", "VerFindFileW", "VerInstallFileA", "VerInstallFileW", "VerLanguageNameA",
-	"VerLanguageNameW", "VerQueryValueA", "VerQueryValueW"
-};
-
 DWORD GetParentProcessId()
 {
 	const API::UniqueHandle snapshot = API::OwnHandle(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
@@ -179,66 +169,36 @@ void Init()
 	}
 }
 
+// Called by the loader (version.dll) right after it has loaded this DLL. Still inside the loader's DllMain.
+extern "C" __declspec(dllexport) void AseApiStart()
+{
+	static bool started = false;
+	if (started)
+		return;
+	started = true;
+
+	try
+	{
+		Init();
+	}
+	catch (const std::exception& error)
+	{
+		OutputDebugStringA("ArkApi: initialization failed - ");
+		OutputDebugStringA(error.what());
+
+		if (Log::GetLog())
+		{
+			Log::GetLog()->critical("Initialization failed - {}", error.what());
+		}
+	}
+}
+
 BOOL WINAPI DllMain(HINSTANCE hinst_dll, DWORD fdw_reason, LPVOID /*unused*/)
 {
 	if (fdw_reason == DLL_PROCESS_ATTACH)
 	{
 		DisableThreadLibraryCalls(hinst_dll);
-
-		CHAR sys_dir[MAX_PATH];
-		GetSystemDirectoryA(sys_dir, MAX_PATH);
-
-		char buffer[MAX_PATH];
-		sprintf_s(buffer, "%s\\version.dll", sys_dir);
-
-		m_hinst_dll = LoadLibraryA(buffer);
-		if (m_hinst_dll == nullptr)
-		{
-			return FALSE;
-		}
-
-		for (int i = 0; i < 17; i++)
-		{
-			mProcs[i] = reinterpret_cast<UINT_PTR>(GetProcAddress(m_hinst_dll, import_names[i]));
-		}
-
-		try
-		{
-			Init();
-		}
-		catch (const std::exception& error)
-		{
-			OutputDebugStringA("ArkApi: initialization failed - ");
-			OutputDebugStringA(error.what());
-
-			if (Log::GetLog())
-			{
-				Log::GetLog()->critical("Initialization failed - {}", error.what());
-			}
-		}
-	}
-	else if (fdw_reason == DLL_PROCESS_DETACH)
-	{
-		FreeLibrary(m_hinst_dll);
 	}
 
 	return TRUE;
 }
-
-extern "C" void GetFileVersionInfoA_wrapper();
-extern "C" void GetFileVersionInfoByHandle_wrapper();
-extern "C" void GetFileVersionInfoExA_wrapper();
-extern "C" void GetFileVersionInfoExW_wrapper();
-extern "C" void GetFileVersionInfoSizeA_wrapper();
-extern "C" void GetFileVersionInfoSizeExA_wrapper();
-extern "C" void GetFileVersionInfoSizeExW_wrapper();
-extern "C" void GetFileVersionInfoSizeW_wrapper();
-extern "C" void GetFileVersionInfoW_wrapper();
-extern "C" void VerFindFileA_wrapper();
-extern "C" void VerFindFileW_wrapper();
-extern "C" void VerInstallFileA_wrapper();
-extern "C" void VerInstallFileW_wrapper();
-extern "C" void VerLanguageNameA_wrapper();
-extern "C" void VerLanguageNameW_wrapper();
-extern "C" void VerQueryValueA_wrapper();
-extern "C" void VerQueryValueW_wrapper();
