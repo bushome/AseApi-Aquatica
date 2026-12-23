@@ -23,7 +23,7 @@ To go back to an earlier release, put its `version.dll` back. It doesn't use `As
 
 ## Compatibility
 
-- Existing plugins need no rebuild. They import the API from `version.dll` by name, and all 105 names and ordinals are the same as before.
+- Existing plugins need no rebuild. They import the API from `version.dll` by name, and all 105 names are the same as before.
 - The addresses are looked up once, at startup. After that a call through `version.dll` costs one extra jump.
 - Export forwarders, the usual way to do this, don't work here: a plugin protected with Themida looks up its imports itself and takes the forwarder's text for the function. A first version of this change crashed the test server that way.
 - **Plugin authors:** keep linking to `ArkApi.lib`. Such a plugin loads on this API, on earlier releases of it and on the official AseApi. `AseApi.lib` links to `AseApi.dll` directly; a plugin built with it loads only on this API, from the first release with the loader.
@@ -37,12 +37,19 @@ To go back to an earlier release, put its `version.dll` back. It doesn't use `As
 
 The loader was compiled on Linux and run under Wine with a stand-in server, API and plugins:
 
-- Its export table has the same 105 names and ordinals as the previous `version.dll`.
+- Its export table has the same 105 names as the previous `version.dll`.
 - A plugin that imports all 88 API exports from `version.dll` reached the right function or table with every one. So did one linked to `AseApi.dll`.
 - The server's own calls to the real `version.dll` functions still worked.
 - A program that reads the export table itself, like Themida does, reached the right function with all 85. With export forwarders it crashed, as the real plugin did.
 - With `AseApi.dll` missing, damaged, without its start function or without one of the API functions, the process started and the log gave the reason.
 
-Every build also checks that `AseApi.dll` has all the exports `version.dll` passes on, and that the functions are real code.
+Every build also checks that `AseApi.dll` has all the exports `version.dll` passes on, that the functions are real code, and that `ArkApi.lib` imports them by name. Importing by number would tie a plugin to this API, because the official AseApi has different numbers.
 
-Not run yet: a Visual Studio build of the current version and an ASE server start with it. The first version, with export forwarders, was run on the ASE test server on 23 December 2026: the API and the unprotected plugins loaded, and CreaturesPlus, which is protected with Themida, crashed the server.
+On 23 December 2026 the ASE test server ran a Visual Studio build of commit `ea0b95d`:
+
+- All 25 plugins loaded, including the two protected with Themida, with no warnings that weren't there before. The server ran for four and a half hours without a problem.
+- CreatureColors was hot reloaded.
+- Writing 1,500 lines through a plugin's logger took as long as before: a median of 8.6 to 11.9 microseconds per line in four runs, against 8.8 to 12.5 with the single `version.dll`.
+- With `AseApi.dll` renamed, the server started without plugins and `logs\AseApiLoader.log` said that the file was missing. After it was put back, all plugins loaded again.
+
+That build's `ArkApi.lib` made new plugins import the API by number. It was fixed afterwards, in the loader's export list and in the way it finds the functions. The fixed loader has been run under Wine, with all the checks above, but not on a server yet.

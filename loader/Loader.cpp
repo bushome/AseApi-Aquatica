@@ -7,9 +7,8 @@
 #include <Windows.h>
 #include <cstring>
 
-// The API's functions, by export ordinal. Read by api_exports.asm
-constexpr WORD first_api_ordinal = 18;
-constexpr WORD api_export_count = 88;
+// The API's functions. ApiExport<n> in api_exports.asm jumps to entry n
+constexpr size_t api_export_count = 88;
 extern "C" UINT_PTR apiProcs[api_export_count]{};
 
 namespace
@@ -90,6 +89,18 @@ namespace
 		CloseHandle(file);
 	}
 
+	// The apiProcs entry an exported jump (48 FF 25 <offset>) reads its target from, null if it isn't one of those
+	UINT_PTR* JumpSlot(const BYTE* code)
+	{
+		if (code[0] != 0x48 || code[1] != 0xFF || code[2] != 0x25)
+			return nullptr;
+
+		int offset = 0;
+		memcpy(&offset, code + 3, sizeof(offset));
+		auto* slot = reinterpret_cast<UINT_PTR*>(const_cast<BYTE*>(code + 7 + offset));
+		return slot >= apiProcs && slot < apiProcs + api_export_count ? slot : nullptr;
+	}
+
 	// Looks up every API function version.dll exports in AseApi.dll. Returns the name of the first one it doesn't have.
 	const char* FindApiFunctions(HMODULE loader, HMODULE api)
 	{
@@ -99,18 +110,24 @@ namespace
 		const auto* exports = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(base + directory.VirtualAddress);
 		const auto* names = reinterpret_cast<const DWORD*>(base + exports->AddressOfNames);
 		const auto* indexes = reinterpret_cast<const WORD*>(base + exports->AddressOfNameOrdinals);
+		const auto* functions = reinterpret_cast<const DWORD*>(base + exports->AddressOfFunctions);
 
 		const char* missing = nullptr;
 		for (DWORD i = 0; i < exports->NumberOfNames; ++i)
 		{
-			const DWORD ordinal = exports->Base + indexes[i];
-			if (ordinal < first_api_ordinal || ordinal >= first_api_ordinal + api_export_count)
+			// Only the API's names are decorated C++ names
+			const auto* name = reinterpret_cast<const char*>(base + names[i]);
+			if (name[0] != '?')
 				continue;
 
-			const auto* name = reinterpret_cast<const char*>(base + names[i]);
 			const FARPROC function = GetProcAddress(api, name);
-			apiProcs[ordinal - first_api_ordinal] = reinterpret_cast<UINT_PTR>(function);
-			if (function == nullptr && missing == nullptr)
+			const DWORD address = functions[indexes[i]];
+			// An address inside the export directory is a forwarder's text: Windows passes that one on itself
+			const bool forwarded = address - directory.VirtualAddress < directory.Size;
+			UINT_PTR* slot = forwarded ? nullptr : JumpSlot(base + address);
+			if (slot != nullptr)
+				*slot = reinterpret_cast<UINT_PTR>(function);
+			if ((function == nullptr || (slot == nullptr && !forwarded)) && missing == nullptr)
 				missing = name;
 		}
 

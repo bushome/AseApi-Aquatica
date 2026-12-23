@@ -65,9 +65,10 @@
       <AdditionalDependencies>kernel32.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
-      <Message>Copy ArkApi.lib to out_lib, and check that AseApi.dll has everything version.dll passes on</Message>
-      <Command>copy /Y "$(TargetDir)ArkApi.lib" "$(SolutionDir)out_lib"
-powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(SolutionDir)Build\CheckLoaderExports.ps1" -Loader "$(TargetPath)" -Api "$(TargetDir)AseApi.dll"</Command>
+      <Message>Check what version.dll passes on, then copy ArkApi.lib to out_lib</Message>
+      <Command>powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(SolutionDir)Build\CheckLoaderExports.ps1" -Loader "$(TargetPath)" -Api "$(TargetDir)AseApi.dll" -ImportLibrary "$(TargetDir)ArkApi.lib"
+if errorlevel 1 exit /b 1
+copy /Y "$(TargetDir)ArkApi.lib" "$(SolutionDir)out_lib"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>

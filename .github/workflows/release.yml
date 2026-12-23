@@ -116,7 +116,7 @@ jobs:
               throw "$dll version mismatch: expected $label / $expectedFileVersion; found $($found.ProductVersion) / $($found.FileVersion)"
             }
           }
-          ARK-Server-API/Build/CheckLoaderExports.ps1 -Loader ARK-Server-API/x64/Ark/version.dll -Api ARK-Server-API/x64/Ark/AseApi.dll
+          ARK-Server-API/Build/CheckLoaderExports.ps1 -Loader ARK-Server-API/x64/Ark/version.dll -Api ARK-Server-API/x64/Ark/AseApi.dll -ImportLibrary ARK-Server-API/x64/Ark/ArkApi.lib
           $root = "package"
           $perm = "$root/ArkApi/Plugins/Permissions"
           New-Item -ItemType Directory -Force $perm | Out-Null
