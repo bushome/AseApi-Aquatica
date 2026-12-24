@@ -52,4 +52,4 @@ On 23 December 2026 the ASE test server ran a Visual Studio build of commit `ea0
 - Writing 1,500 lines through a plugin's logger took as long as before: a median of 8.6 to 11.9 microseconds per line in four runs, against 8.8 to 12.5 with the single `version.dll`.
 - With `AseApi.dll` renamed, the server started without plugins and `logs\AseApiLoader.log` said that the file was missing. After it was put back, all plugins loaded again.
 
-That build's `ArkApi.lib` made new plugins import the API by number. It was fixed afterwards, in the loader's export list and in the way it finds the functions. The fixed loader has been run under Wine, with all the checks above, but not on a server yet.
+That build's `ArkApi.lib` made new plugins import the API by number. It was fixed the same day, in the loader's export list and in the way it finds the functions (commit `302f156`). The fixed build was then started on the same server: all 25 plugins loaded with no new warnings, among them an ArkShop linked to its `ArkApi.lib`, which imports all 12 API functions by name.
