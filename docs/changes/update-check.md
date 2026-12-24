@@ -45,4 +45,4 @@ On 24 December 2026 (server time) a Visual Studio build of 3.56-bb.4 ran on the 
 - It reported itself as the latest version. The rest of the API log matched the published 3.56-bb.3's.
 - A copy of the same build with its label changed to 3.56-bb.2 logged that 3.56-bb.3 is available, with the link, right after the map had loaded.
 
-Not run yet: the Discord message from a server.
+The Discord message was tested the same day on a pre-Aquatica server, where the check's code is the same: one post for a new version, and none after a restart.
