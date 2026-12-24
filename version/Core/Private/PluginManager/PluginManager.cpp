@@ -368,19 +368,16 @@ namespace API
 		const std::shared_ptr<Plugin> plugin = *iter;
 		if (plugin->prevent_unloading)
 			throw std::runtime_error("Plugin " + plugin_name + " requires a server restart (PreventUnloading=true)");
+		if (plugin->unload_failed)
+			throw std::runtime_error("Plugin " + plugin_name + " failed to unload before, restart the server");
 
 		auto& commands = dynamic_cast<ArkApi::Commands&>(*game_api->GetCommands());
 		auto dispatch_lock = commands.TryLockDispatch();
 		if (!dispatch_lock.owns_lock() || IsModuleOnStack(plugin->h_module))
 			throw std::runtime_error("Plugin " + plugin_name + " is still executing, try again");
 
-		for (const auto& other : loaded_plugins_)
-		{
-			if (std::find(other->dependencies.begin(), other->dependencies.end(), plugin_name) != other->dependencies.end())
-			{
-				throw std::runtime_error("Plugin " + other->name + " depends on " + plugin_name);
-			}
-		}
+		if (const Plugin* dependent = FindDependent(plugin_name))
+			throw std::runtime_error("Plugin " + dependent->name + " depends on " + plugin_name);
 
 		if (HasModuleTimerThreads(plugin->h_module))
 		{
@@ -425,6 +422,7 @@ namespace API
 			if (!unload_error.empty())
 			{
 				// A partial cleanup is unsafe to resume; leave the module mapped with its registrations purged.
+				plugin->unload_failed = true;
 				RemovePluginRegistrations(plugin->h_module);
 				throw std::runtime_error("Failed to unload plugin - " + plugin_name + ": " + unload_error);
 			}
@@ -483,6 +481,36 @@ namespace API
 		});
 	}
 
+	const Plugin* PluginManager::FindDependent(const std::string& plugin_name) const
+	{
+		const auto iter = std::find_if(loaded_plugins_.begin(), loaded_plugins_.end(),
+		                               [&plugin_name](const std::shared_ptr<Plugin>& plugin)
+		                               {
+			                               return std::find(plugin->dependencies.begin(), plugin->dependencies.end(),
+			                                                plugin_name) != plugin->dependencies.end();
+		                               });
+
+		return iter != loaded_plugins_.end() ? iter->get() : nullptr;
+	}
+
+	void PluginManager::DelayReload(const std::string& plugin_name)
+	{
+		namespace fs = std::filesystem;
+
+		const std::string new_plugin_file_path = GetPluginsDir() + "/" + plugin_name + "/" + plugin_name + ".dll.ArkApi";
+
+		std::error_code ec;
+		ReloadFileState file;
+		file.size = fs::file_size(new_plugin_file_path, ec);
+		if (!ec)
+			file.write_time = fs::last_write_time(new_plugin_file_path, ec);
+		if (ec)
+			return; // the update is gone
+
+		const int delay = reload_retry_.Failed(plugin_name, file, time(nullptr));
+		Log::GetLog()->warn("The update of plugin {} is tried again in {} min", plugin_name, delay / 60);
+	}
+
 	void PluginManager::ProcessPendingPlugins()
 	{
 		if (pending_free_.empty() && pending_reloads_.empty())
@@ -519,6 +547,12 @@ namespace API
 				{
 					Log::GetLog()->warn("({}) {}", __FUNCTION__, error.what());
 					std::erase_if(pending_reloads_, [&](const PendingReload& r) { return r.name == reload.name; });
+
+					const auto plugin = FindPlugin(reload.name);
+					if (plugin == loaded_plugins_.end() || !(*plugin)->unload_failed)
+						DelayReload(reload.name);
+					else
+						Log::GetLog()->warn("The update of plugin {} is applied at the next server start", reload.name);
 					continue;
 				}
 
@@ -559,6 +593,7 @@ namespace API
 		if (!fs::copy_file(new_plugin_file_path, plugin_file_path, fs::copy_options::overwrite_existing, ec))
 		{
 			Log::GetLog()->error("Failed to replace plugin {} ({}), loading the old version", plugin_name, ec.message());
+			DelayReload(plugin_name);
 		}
 		else
 		{
@@ -727,7 +762,7 @@ namespace API
 
 		for (const auto& plugin : loaded_plugins_)
 		{
-			if (plugin->prevent_unloading)
+			if (plugin->prevent_unloading || plugin->unload_failed)
 				continue;
 			const std::string& filename = plugin->name;
 			const std::string new_plugin_file_path = plugins_dir + "/" + filename + "/" + filename + ".dll.ArkApi";
@@ -738,15 +773,30 @@ namespace API
 			if (ec)
 			{
 				reload_candidates_.erase(filename);
+				reload_retry_.Forget(filename);
 				continue;
 			}
 
 			// only reload a file that did not change since the last check and is not open elsewhere
+			const ReloadFileState file{size, write_time};
 			const auto candidate = reload_candidates_.find(filename);
-			if (candidate == reload_candidates_.end() || candidate->second.size != size
-				|| candidate->second.write_time != write_time)
+			if (candidate == reload_candidates_.end() || candidate->second != file)
 			{
-				reload_candidates_[filename] = {size, write_time};
+				reload_candidates_[filename] = file;
+				continue;
+			}
+
+			// Both before the world save, which would otherwise repeat on every check
+			if (!reload_retry_.IsDue(filename, file, time(nullptr)))
+				continue;
+			if (const Plugin* dependent = FindDependent(filename))
+			{
+				if (reload_retry_.FirstNotice(filename, file))
+				{
+					Log::GetLog()->warn("Plugin {} can't be reloaded while {} is loaded, which depends on it. The update is "
+					                    "applied when {} is unloaded, or at the next server start",
+					                    filename, dependent->name, dependent->name);
+				}
 				continue;
 			}
 

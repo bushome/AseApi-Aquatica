@@ -14,6 +14,7 @@ New changes get a page here when they are added.
 - [Hook installation no longer suspends other threads](hook-installation.md) (both lines)
 - [A response that is cut off counts as failed](http-cut-off-responses.md) (both lines)
 - [Resources released on every path](resource-ownership.md) (both lines)
+- [A refused plugin update no longer saves the world every few seconds](reload-retries.md) (both lines)
 
 ## Plugin compatibility
 

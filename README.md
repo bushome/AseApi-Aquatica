@@ -34,6 +34,7 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 - `TIndirectArray`, `FCrc::MemCrc32` and `FString::Format` header fixes. [Details](docs/changes/header-safety-fixes.md)
 - Installing a hook no longer suspends other server threads, which could freeze the server alongside a plugin that suspends threads itself (a profiler, for example). [Details](docs/changes/hook-installation.md)
 - An HTTP response that is cut off counts as failed. Before, the plugin was told it succeeded, with missing data. [Details](docs/changes/http-cut-off-responses.md)
+- A plugin update that has to wait, such as ArkShop while ArkShopUI is loaded, no longer saves the world every ten seconds. [Details](docs/changes/reload-retries.md)
 
 ### Plugin compatibility
 

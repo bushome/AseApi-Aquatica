@@ -11,6 +11,8 @@
 
 #include "json.hpp"
 
+#include "ReloadRetry.h"
+
 namespace API
 {
 	struct Plugin
@@ -36,6 +38,7 @@ namespace API
 		float min_api_version;
 		std::vector<std::string> dependencies;
 		bool prevent_unloading;
+		bool unload_failed{false}; // Plugin_Unload threw, so its cleanup can't be run again
 	};
 
 	// implemented by Timer.cpp and Requests.cpp
@@ -117,12 +120,6 @@ namespace API
 			bool unloaded{false};
 		};
 
-		struct ReloadFileState
-		{
-			std::uintmax_t size;
-			std::filesystem::file_time_type write_time;
-		};
-
 		static nlohmann::json ReadPluginInfo(const std::string& plugin_name);
 		static nlohmann::json ReadPluginPDBConfig(const std::string& plugin_name);
 		static std::string GetPluginsDir();
@@ -135,12 +132,15 @@ namespace API
 		static void RemovePluginRegistrations(HMODULE module);
 		static bool TryFreeLibrary(PendingFree& pending);
 		bool IsPendingFree(const std::string& plugin_name) const;
+		const Plugin* FindDependent(const std::string& plugin_name) const;
+		void DelayReload(const std::string& plugin_name);
 		void RunReload(const std::string& plugin_name);
 
 		std::vector<std::shared_ptr<Plugin>> loaded_plugins_;
 		std::vector<PendingFree> pending_free_;
 		std::vector<PendingReload> pending_reloads_;
 		std::unordered_map<std::string, ReloadFileState> reload_candidates_;
+		ReloadRetry reload_retry_;
 
 		// Plugins auto reloading
 		bool enable_plugin_reload_{false};
