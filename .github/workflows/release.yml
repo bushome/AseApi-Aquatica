@@ -149,6 +149,12 @@ jobs:
           body: |
             Fork build of AseApi 3.56 for the current **Aquatica** build of the ARK: Survival Evolved dedicated server. See the [change pages](https://github.com/bushome/AseApi-Aquatica/blob/main/docs/changes/README.md) for what changed.
 
+            ### New in this release
+            - **Refused plugin updates:** when a new `<name>.dll.ArkApi` can't be applied, for example because another plugin depends on that plugin, the server no longer saves the world and tries again every ten seconds. The log says why once, and the update is applied when it becomes possible or at the next start. [Details](https://github.com/bushome/AseApi-Aquatica/blob/main/docs/changes/reload-retries.md)
+            - **Update check (off by default):** add `"UpdateCheck": true` under `settings` in `config.json` to get one line in the API log when a newer release is out, and `"UpdateWebhook"` with a Discord webhook address to get it in a channel too. It never downloads or installs anything. [Details](https://github.com/bushome/AseApi-Aquatica/blob/main/docs/changes/update-check.md)
+
+            Plugins don't need a rebuild.
+
             ### Install
             1. Stop the server.
             2. Unzip into `ShooterGame\Binaries\Win64` (the zip's root is that folder). Both `version.dll` and `ArkApi\AseApi.dll` are needed: `version.dll` is only the loader. Keep your own `config.json` and `ArkApi\Plugins\Permissions\config.json` if you have them.
