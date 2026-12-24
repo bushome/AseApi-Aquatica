@@ -40,4 +40,9 @@ On 23 December 2026 the check was compiled on Linux with stand-ins for the API's
 - Discord was told once per version, also across restarts and with a damaged `UpdateCheck.json`. When it refused the message, the check tried again the next day.
 - A refused request, no connection, a reply that isn't JSON and a version with extra text gave one warning and nothing else.
 
-Not run yet: a Visual Studio build, and the check on a server.
+On 24 December 2026 (server time) a Visual Studio build of 3.56-bb.4 ran on the ASE test server (v361.7, 25 plugins) with the check on, against the real GitHub:
+
+- It reported itself as the latest version. The rest of the API log matched the published 3.56-bb.3's.
+- A copy of the same build with its label changed to 3.56-bb.2 logged that 3.56-bb.3 is available, with the link, right after the map had loaded.
+
+Not run yet: the Discord message from a server.

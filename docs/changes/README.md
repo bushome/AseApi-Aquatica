@@ -30,7 +30,7 @@ New changes get a page here when they are added.
 
 ## Updates
 
-- [A notice when a newer release is out](update-check.md)
+- [A notice when a newer release is out](update-check.md) (both lines)
 
 ## Dependencies and build
 
