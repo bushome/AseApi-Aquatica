@@ -10,6 +10,7 @@
 #include "../Offsets.h"
 #include "../PDBReader/PDBReader.h"
 #include "../PluginManager/PluginManager.h"
+#include "../UpdateCheck.h"
 #include "../Hooks.h"
 #include "../Commands.h"
 #include "Logger/Logger.h"
@@ -20,7 +21,8 @@ namespace API
 {
 	constexpr float api_version = 3.56f;
 	// Fork release label. api_version stays at upstream's number so plugins' MinApiVersion checks keep their meaning.
-	constexpr const char* fork_build = "3.56-bb.3";
+	constexpr const char* fork_build = "3.56-bb.4";
+	constexpr const char* repository = "bushome/AseApi-Aquatica";
 
 	ArkBaseApi::ArkBaseApi()
 		: commands_(std::make_unique<ArkApi::Commands>()),
@@ -33,7 +35,7 @@ namespace API
 	{
 		Log::GetLog()->info("-----------------------------------------------");
 		Log::GetLog()->info("ARK: Server Api V{:.2f}", GetVersion());
-		Log::GetLog()->info("Fork build {} (ARK: Survival Evolved, Aquatica build) - https://github.com/bushome/AseApi-Aquatica", fork_build);
+		Log::GetLog()->info("Fork build {} (ARK: Survival Evolved, Aquatica build) - https://github.com/{}", fork_build, repository);
 		Log::GetLog()->info("Brought to you by ArkServerApi");
 		Log::GetLog()->info("https://github.com/orgs/ArkServerApi");
 		Log::GetLog()->info("Loading...\n");
@@ -100,6 +102,9 @@ namespace API
 		GetCommands()->AddConsoleCommand("plugins.unload", &UnloadPluginCmd);
 		GetCommands()->AddRconCommand("plugins.load", &LoadPluginRcon);
 		GetCommands()->AddRconCommand("plugins.unload", &UnloadPluginRcon);
+
+		// Here because this runs once, right after the plugins have loaded
+		UpdateCheck::Start(fork_build, repository);
 	}
 
 	FString ArkBaseApi::LoadPlugin(FString* cmd)

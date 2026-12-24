@@ -334,6 +334,12 @@
     <ClInclude Include="Core\Private\Helpers.h">
       <Filter>Core\Private</Filter>
     </ClInclude>
+    <ClInclude Include="Core\Private\UpdateCheck.h">
+      <Filter>Core\Private</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Private\UpdateCheckLogic.h">
+      <Filter>Core\Private</Filter>
+    </ClInclude>
     <ClInclude Include="Core\Public\API\UE\Templates\SharedPointer.h">
       <Filter>Core\Public\API\UE\Templates</Filter>
     </ClInclude>
@@ -413,6 +419,9 @@
       <Filter>Core\Private</Filter>
     </ClCompile>
     <ClCompile Include="Core\Private\Helpers.cpp">
+      <Filter>Core\Private</Filter>
+    </ClCompile>
+    <ClCompile Include="Core\Private\UpdateCheck.cpp">
       <Filter>Core\Private</Filter>
     </ClCompile>
     <ClCompile Include="Core\Private\Tools\Requests.cpp">

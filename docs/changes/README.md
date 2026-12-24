@@ -28,6 +28,10 @@ New changes get a page here when they are added.
 
 - [Crash diagnostics](crash-diagnostics.md) (both lines)
 
+## Updates
+
+- [A notice when a newer release is out](update-check.md)
+
 ## Dependencies and build
 
 - [Dependencies and build](dependencies-and-build.md)

@@ -48,6 +48,10 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 
 - When the server's crash reporter runs, the API adds exception details, the running plugin callbacks and plugin detours on the stack to `ShooterGame/Binaries/Win64/logs/AseApiCrashContext.log`. `"CrashDiagnostics": false` under `settings` turns it off. [Details](docs/changes/crash-diagnostics.md)
 
+### Updates
+
+- Optional: the API tells you when a newer release is out, in its log and, if you like, in Discord. It never downloads or replaces anything. Off by default; `"UpdateCheck": true` under `settings` turns it on. [Details](docs/changes/update-check.md)
+
 ### Dependencies and build
 
 - OpenSSL 4.1.1, POCO 1.15.4 and Detours from vcpkg instead of the old prebuilt libraries; nlohmann/json 3.12.0. [Details](docs/changes/dependencies-and-build.md)

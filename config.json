@@ -10,6 +10,8 @@
     "LegacyHttpStatusResult":true,
     "UnloadPluginOnInitFailure":false,
     "UsePdbCache":true,
-    "HttpKeepAlive":false
+    "HttpKeepAlive":false,
+    "UpdateCheck":false,
+    "UpdateWebhook":""
   }
 }
