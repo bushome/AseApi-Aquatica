@@ -37,4 +37,9 @@ The reload code before and after this change was compiled on Linux with stand-in
 
 The waiting times are covered by [`tests/ReloadRetryTests.cpp`](../../tests/ReloadRetryTests.cpp).
 
-Not run yet: a Visual Studio build, and the ArkShop case on a server.
+On the Aquatica test server (24 December 2026), with the Visual Studio build and the usual plugins:
+
+- An update of CreatureColors, which nothing depends on, was applied with 1 world save.
+- An update of ArkShop with ArkShopUI loaded gave one warning and no world save, and the file was left in place, for the 2 minutes it was watched.
+
+The other cases haven't been run on a server.
