@@ -5,7 +5,7 @@
 #include <fstream>
 #include <json.hpp>
 #include "Core/Private/Ark/ArkBaseApi.h"
-#include "Core/Public/Logger/Logger.h"
+#include <Logger/Logger.h>
 #include "Core/Public/Tools.h"
 #include "Core/Private/Helpers.h"
 #include "Core/Private/ScopedHandle.h"

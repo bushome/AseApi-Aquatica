@@ -6,6 +6,7 @@
 
 - OpenSSL 4.1.1 (the 3.6 line went out of support on 1 November 2026), built from an overlay port in `version/vcpkg_overlay_ports/openssl`.
 - POCO 1.15.4 and Detours from vcpkg in manifest mode, instead of the prebuilt OpenSSL 1.1.1k / 1.0.2q, POCO and NuGet Detours 4.0.1 libraries that were bundled before.
+- PCRE2 10.50, pinned in the vcpkg manifest for POCO's regular expression support.
 - nlohmann/json 3.12.0.
 
 ## Build

@@ -15,7 +15,7 @@ The two lines share the runtime and non-game headers; game declarations are chec
 
 ## Requirement: a current Visual C++ runtime
 
-The API is built with Visual Studio 2026 and needs the x64 Visual C++ runtime, version 14.44 or later, in `ShooterGame\Binaries\Win64`: `msvcp140*.dll`, `vcruntime140*.dll` and `concrt140.dll`, from the latest Visual C++ Redistributable or a Visual Studio 2026 install. The server loads the runtime files in its own folder instead of the system's, and an ASE install can still carry old ones (the `preaquatica` branch ships the 2018 runtime, 14.16).
+The API is built with Visual Studio 2026 and needs the x64 Visual C++ runtime, version 14.44 or later, in `ShooterGame\Binaries\Win64`: `msvcp140*.dll` (including `msvcp140_atomic_wait.dll`), `vcruntime140*.dll` and `concrt140.dll`, from the latest Visual C++ Redistributable or a Visual Studio 2026 install. The server loads the runtime files in its own folder instead of the system's, and an ASE install can still carry old ones (the `preaquatica` branch ships the 2018 runtime, 14.16).
 
 With a runtime that is too old the server fails to start with `0xc0000142`, and the Windows Application log shows an access violation (`0xc0000005`) in `MSVCP140.dll`. ASE no longer gets game updates, so only a fresh install or a SteamCMD `validate` puts old runtime files in `Win64`; copy the current ones in after either.
 
@@ -40,7 +40,7 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 ### Plugin compatibility
 
 - `version.dll` is now a small loader, and the API is `ArkApi\AseApi.dll`. Existing plugins need no rebuild; both files are needed. [Details](docs/changes/loader-split.md)
-- Plugins built against these headers also load on the official AseApi; existing plugins are unaffected. [Details](docs/changes/official-api-compat.md)
+- Plugins built with the legacy logging interface can also load on the official AseApi if they use only its exports. [Details](docs/changes/official-api-compat.md)
 
 ### Performance
 
@@ -59,9 +59,14 @@ Each change has its own page in [docs/changes](docs/changes/README.md) with the 
 - OpenSSL 4.1.1, POCO 1.15.4 and Detours from vcpkg instead of the old prebuilt libraries; nlohmann/json 3.12.0. [Details](docs/changes/dependencies-and-build.md)
 - Atlas support removed: this API is for ASE only, and the Ark headers no longer depend on include order. [Details](docs/changes/atlas-removed.md)
 
-### Known limitation
+### Plugin logging
 
-- The bundled spdlog 0.16.2 / fmt 4.1.0 can't be updated without rebuilding every plugin at the same time, so they stay as they are in this repository. [Details](docs/changes/logging-library.md)
+Existing 3.56 plugins can keep their logger and import library. Plugin developers
+can use fmt 12.2.1 and spdlog 1.17.0 and send messages to the shared server log
+through `<Logger/SharedLog.h>`. [SDK setup and examples](docs/changes/logging-library.md)
+
+The [release SDK ZIP](https://github.com/bushome/AseApi-Aquatica/releases/latest) includes
+the public headers, both import libraries and a sample pinned to fmt 12.2.1.
 
 ## Install
 

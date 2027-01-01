@@ -9,6 +9,8 @@
 
 #include <Logger/Logger.h>
 
+#include "Logger/LegacyLogBridge.h"
+
 namespace ArkApi
 {
 	// Hooks declaration
@@ -175,13 +177,7 @@ namespace ArkApi
 
 		API::PluginManager::DetectPluginChangesTimerCallback(); // We call this here to avoid UnknownModule crashes
 
-		if (GetLogFlushLevel() > spdlog::level::info)
-		{
-			for (const auto& sink : GetLogSinks())
-			{
-				sink->flush();
-			}
-		}
+		AseApi::Logging::FlushDeferredLogs();
 
 		AGameState_DefaultTimer_original(_this);
 	}

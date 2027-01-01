@@ -1,0 +1,7 @@
+LIBRARY AseApi
+EXPORTS
+    ; Set the ordinal base so MSVC assigns the old exports their original slots.
+    ??0IApiUtils@ArkApi@@QEAA@AEBV01@@Z @1
+    ?GetLogSinks@@YAAEAV?$vector@V?$shared_ptr@Vsink@sinks@spdlog@@@std@@V?$allocator@V?$shared_ptr@Vsink@sinks@spdlog@@@std@@@2@@std@@XZ=?GetLogSinks@@YAAEAV?$vector@V?$shared_ptr@Vsink@sinks@aseapi_legacy_spdlog@@@std@@V?$allocator@V?$shared_ptr@Vsink@sinks@aseapi_legacy_spdlog@@@std@@@2@@std@@XZ
+    ?GetLogFlushLevel@@YA?AW4level_enum@level@spdlog@@XZ=?GetLogFlushLevel@@YA?AW4level_enum@level@aseapi_legacy_spdlog@@XZ
+    AseApiLogMessage @90

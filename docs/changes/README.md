@@ -38,6 +38,6 @@ New changes get a page here when they are added.
 - [Dependencies and build](dependencies-and-build.md)
 - [Atlas removed](atlas-removed.md) (both lines)
 
-## Known limitation
+## Plugin logging
 
-- [The bundled logging library (spdlog 0.16.2 / fmt 4.1.0)](logging-library.md)
+- [Using fmt and spdlog with the ASE SDK](logging-library.md) (both lines)

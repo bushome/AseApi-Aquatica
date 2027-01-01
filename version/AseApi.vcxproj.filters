@@ -79,6 +79,15 @@
     <ClInclude Include="Core\Private\PDBReader\PDBReader.h">
       <Filter>Core\Private\PDBReader</Filter>
     </ClInclude>
+    <ClInclude Include="Core\Private\Logger\Logger.h">
+      <Filter>Core\Private</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Private\Logger\LegacyLogBridge.h">
+      <Filter>Core\Private</Filter>
+    </ClInclude>
+    <ClInclude Include="Core\Public\Logger\SharedLog.h">
+      <Filter>Core\Public\Logger</Filter>
+    </ClInclude>
     <ClInclude Include="Core\Public\API\UE\UE.h">
       <Filter>Core\Public\API\UE</Filter>
     </ClInclude>
@@ -403,6 +412,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AseApi.cpp" />
+    <ClCompile Include="Core\Private\Logger\LegacyLogAdapter.cpp">
+      <Filter>Core\Private</Filter>
+    </ClCompile>
     <ClCompile Include="Core\Private\PDBReader\PDBReader.cpp">
       <Filter>Core\Private\PDBReader</Filter>
     </ClCompile>

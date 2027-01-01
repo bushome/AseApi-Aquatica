@@ -15,7 +15,7 @@ On the official API an unknown function name resolves to the module base and an 
 
 ## Compatibility
 
-Exports are unchanged, so existing plugins are unaffected. A plugin built against these headers needs only the exports the official `ArkApi.lib` already has.
+Plugins using the legacy SDK calls can continue targeting the official `ArkApi.lib`. A plugin that opts into [the shared logging entry point](logging-library.md) needs the updated AseApi runtime.
 
 ## How to verify it yourself
 

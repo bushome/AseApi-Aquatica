@@ -123,7 +123,7 @@ jobs:
 
           Copy-Item ARK-Server-API/x64/Ark/version.dll, ARK-Server-API/x64/Ark/version.pdb $root
           Copy-Item ARK-Server-API/x64/Ark/AseApi.dll, ARK-Server-API/x64/Ark/AseApi.pdb "$root/ArkApi"
-          Copy-Item ARK-Server-API/config.json $root
+          Copy-Item ARK-Server-API/config.json, ARK-Server-API/LICENSE $root
 
           Copy-Item plugins/Permissions/x64/Ark/Permissions.dll, plugins/Permissions/x64/Ark/Permissions.pdb $perm
           Get-ChildItem plugins/Permissions/Configs -File | Copy-Item -Destination $perm
@@ -134,7 +134,15 @@ jobs:
           Compress-Archive -Path "$root/*" -DestinationPath $zip
           Copy-Item ARK-Server-API/x64/Ark/ArkApi.lib ArkApi.lib
           Copy-Item ARK-Server-API/x64/Ark/AseApi.lib AseApi.lib
+          $sdk = & ARK-Server-API/packaging/New-SdkPackage.ps1 -BinaryDirectory ARK-Server-API/x64/Ark -OutputDirectory .
+          Copy-Item ARK-Server-API/packaging/RELEASE_NOTES.md RELEASE_NOTES.md
+          $assets = @($zip, $sdk, 'ArkApi.lib', 'AseApi.lib', 'RELEASE_NOTES.md')
+          $assets | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $_ -Leaf)"
+          } | Set-Content -LiteralPath SHA256SUMS.txt -Encoding ascii
           "zip=$zip" >> $env:GITHUB_OUTPUT
+          "sdk=$(Split-Path $sdk -Leaf)" >> $env:GITHUB_OUTPUT
           Get-ChildItem -Recurse $root | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
 
 
@@ -146,26 +154,14 @@ jobs:
           target_commitish: ${{ github.sha }}
           draft: ${{ github.ref_type != 'tag' }}
           name: AseApi ${{ steps.label.outputs.label }}
-          body: |
-            Fork build of AseApi 3.56 for the current **Aquatica** build of the ARK: Survival Evolved dedicated server. See the [change pages](https://github.com/bushome/AseApi-Aquatica/blob/main/docs/changes/README.md) for what changed.
-
-            ### New in this release
-            - **Refused plugin updates:** when a new `<name>.dll.ArkApi` can't be applied, for example because another plugin depends on that plugin, the server no longer saves the world and tries again every ten seconds. The log says why once, and the update is applied when it becomes possible or at the next start. [Details](https://github.com/bushome/AseApi-Aquatica/blob/main/docs/changes/reload-retries.md)
-            - **Update check (off by default):** add `"UpdateCheck": true` under `settings` in `config.json` to get one line in the API log when a newer release is out, and `"UpdateWebhook"` with a Discord webhook address to get it in a channel too. It never downloads or installs anything. [Details](https://github.com/bushome/AseApi-Aquatica/blob/main/docs/changes/update-check.md)
-
-            Plugins don't need a rebuild.
-
-            ### Install
-            1. Stop the server.
-            2. Unzip into `ShooterGame\Binaries\Win64` (the zip's root is that folder). Both `version.dll` and `ArkApi\AseApi.dll` are needed: `version.dll` is only the loader. Keep your own `config.json` and `ArkApi\Plugins\Permissions\config.json` if you have them.
-            3. `msdia140.dll` is required (the API reads the server's PDB at every start) but not included: keep the one in `Win64` current yourself. Take it from Visual Studio's DIA SDK (`DIA SDK\bin\amd64\msdia140.dll`) or https://github.com/bushome/ASEBinaries.
-            4. Start the server. The API log shows `ARK: Server Api V3.56`, then a `Fork build` line naming this release.
-
-            `ArkApi.lib` is for plugin developers: the import library to link plugins against. Plugins linked to `AseApi.lib` instead load only on this fork, not on the official AseApi ([details](https://github.com/bushome/AseApi-Aquatica/blob/main/docs/changes/loader-split.md)).
+          body_path: RELEASE_NOTES.md
           files: |
             ${{ steps.package.outputs.zip }}
+            ${{ steps.package.outputs.sdk }}
             ArkApi.lib
             AseApi.lib
+            RELEASE_NOTES.md
+            SHA256SUMS.txt
 
       - name: Check that the release points to the built commit
         if: steps.existing.outputs.skip != 'true'

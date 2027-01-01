@@ -4,7 +4,16 @@
 
 #include <string>
 #include <locale>
+#if defined(ARK_EXPORTS) || defined(ASEAPI_SHARED_LOG_ONLY)
+// fmt declares functions named check, which can also be a UE macro.
+#pragma push_macro("check")
+#undef check
+#include <fmt/format.h>
+#include <fmt/xchar.h>
+#pragma pop_macro("check")
+#else
 #include <Logger/Logger.h>
+#endif
 
 #include "TArray.h"
 #include "../Windows/MicrosoftPlatformString.h"
@@ -1637,7 +1646,11 @@ public:
 
 		try
 		{
+#if defined(ARK_EXPORTS) || defined(ASEAPI_SHARED_LOG_ONLY)
+			auto formatted_msg = fmt::format(fmt::runtime(format), std::forward<Args>(args)...);
+#else
 			auto formatted_msg = fmt::format(format, std::forward<Args>(args)...);
+#endif
 
 			return FString(formatted_msg.c_str());
 		}

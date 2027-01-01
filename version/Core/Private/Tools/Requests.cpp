@@ -3,6 +3,8 @@
 
 #include <Requests.h>
 
+#include <Logger/Logger.h>
+
 #include "../CrashDiagnostics.h"
 #include "../IBaseApi.h"
 #include "../Helpers.h"

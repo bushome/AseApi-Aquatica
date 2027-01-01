@@ -1,0 +1,7 @@
+{
+  "FullName": "SharedLogSample",
+  "Description": "Demonstrates the shared logging entry point in the matching ASE runtime.",
+  "Version": 1.0,
+  "MinApiVersion": 3.56,
+  "Dependencies": []
+}

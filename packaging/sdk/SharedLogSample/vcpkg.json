@@ -1,0 +1,9 @@
+{
+  "name": "aseapi-shared-log-sample",
+  "version": "1.0.0",
+  "builtin-baseline": "465ceb72836e0c8675cf37517a19e0694bce250f",
+  "dependencies": ["fmt"],
+  "overrides": [
+    { "name": "fmt", "version": "12.2.1" }
+  ]
+}
